@@ -352,6 +352,16 @@ textarea.fit.one { line-height: 1.35; }
 
 #remindAt { width: auto; flex: 0 0 auto; color: var(--fg); background: var(--card-2); border: 1px solid var(--line); border-radius: 12px; font-family: var(--font-display); font-size: 18px; font-weight: 600; padding: 8px 12px; }
 
+/* hidden translation languages */
+.hide-en [data-lg="en"], .hide-de [data-lg="de"], .hide-tr [data-lg="tr"] { display: none !important; }
+#langToggles button[aria-pressed="false"] { text-decoration: line-through; opacity: .7; }
+/* speakers next to example sentences */
+.word .exline, .rcard .exline { grid-template-columns: 26px 1fr auto; }
+.exline .spk { width: 26px; height: 26px; margin-top: -3px; }
+.exline .spk svg { width: 16px; height: 16px; }
+.ex { grid-template-columns: 34px 1fr auto; }
+.ex .spk { margin-top: 8px; }
+
 /* header gear + settings screen */
 .hright { display: flex; align-items: center; gap: 10px; }
 .gear { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 12px; color: var(--muted); border: 1px solid color-mix(in srgb, var(--line) 80%, transparent); background: var(--card); flex: 0 0 auto; }
@@ -484,20 +494,8 @@ main .wrap { padding-bottom: calc(104px + env(safe-area-inset-bottom, 0px)); }
             <input class="big" type="text" id="term" placeholder="örn. memer, Gelassenheit" enterkeyhint="go" autocapitalize="off" autocorrect="off" spellcheck="false">
             <textarea class="big" id="terms" placeholder="Her satıra bir kelime yaz (virgülle de ayırabilirsin). Tek seferde en fazla 20." hidden autocapitalize="off" spellcheck="false"></textarea>
           </div>
-          <div class="langrow">
-            <label class="lbl" for="langSel">Hangi dilde yazdın?</label>
-            <select id="langSel">
-              <option value="auto">Otomatik algıla (her dil olabilir)</option>
-              <option value="en">İngilizce</option>
-              <option value="de">Almanca</option>
-              <option value="tr">Türkçe</option>
-              <option value="ar">Arapça</option>
-              <option value="other">Başka bir dil…</option>
-            </select>
-            <input type="text" id="langOther" placeholder="Dil adı, örn. Farsça" autocapitalize="off" hidden>
-          </div>
           <button class="btn primary block" type="submit" id="translateBtn">Çevir</button>
-          <p class="hint" id="formHint">Hangi dilde yazarsan yaz, İngilizce, Almanca ve Türkçe karşılığı ile bir örnek cümle otomatik dolar. Kaydetmeden önce düzeltebilirsin.</p>
+          <p class="hint" id="formHint">Hangi dilde yazarsan yaz, dili kendisi anlar; karşılıkları ve bir örnek cümle otomatik dolar. Kaydetmeden önce düzeltebilirsin.</p>
         </form>
 
         <div id="transErr" class="notice err" hidden></div>
@@ -513,17 +511,17 @@ main .wrap { padding-bottom: calc(104px + env(safe-area-inset-bottom, 0px)); }
           <div class="alts" id="rAlts" hidden style="margin-bottom:12px"></div>
           <div class="stack">
             <div class="trow" id="rSrcRow" hidden><span class="chip xx" id="rSrcChip">??</span><textarea class="fit one" rows="1" id="rSrc" placeholder="Kaynak dildeki hali"></textarea></div>
-            <div class="trow"><span class="chip en">EN</span><textarea class="fit one" rows="1" id="rEn" placeholder="İngilizce"></textarea></div>
-            <div class="trow"><span class="chip de">DE</span><textarea class="fit one" rows="1" id="rDe" placeholder="Almanca (isimse artikeliyle)"></textarea></div>
-            <div class="trow" id="rPluralRow" hidden><span class="chip de" style="opacity:.55">PL</span><textarea class="fit one" rows="1" id="rPlural" placeholder="Çoğul, örn. die Tische"></textarea></div>
-            <div class="trow"><span class="chip tr">TR</span><textarea class="fit one" rows="1" id="rTr" placeholder="Türkçe"></textarea></div>
+            <div class="trow" data-lg="en"><span class="chip en">EN</span><textarea class="fit one" rows="1" id="rEn" placeholder="İngilizce"></textarea></div>
+            <div class="trow" data-lg="de"><span class="chip de">DE</span><textarea class="fit one" rows="1" id="rDe" placeholder="Almanca (isimse artikeliyle)"></textarea></div>
+            <div class="trow" id="rPluralRow" data-lg="de" hidden><span class="chip de" style="opacity:.55">PL</span><textarea class="fit one" rows="1" id="rPlural" placeholder="Çoğul, örn. die Tische"></textarea></div>
+            <div class="trow" data-lg="tr"><span class="chip tr">TR</span><textarea class="fit one" rows="1" id="rTr" placeholder="Türkçe"></textarea></div>
 
             <div>
               <label class="lbl">Örnek cümle</label>
               <div class="stack" style="gap:8px">
-                <div class="ex"><span class="chip en">EN</span><textarea class="fit" id="rExEn" rows="2" placeholder="İngilizce örnek"></textarea></div>
-                <div class="ex"><span class="chip de">DE</span><textarea class="fit" id="rExDe" rows="2" placeholder="Almanca örnek"></textarea></div>
-                <div class="ex"><span class="chip tr">TR</span><textarea class="fit" id="rExTr" rows="2" placeholder="Türkçe örnek"></textarea></div>
+                <div class="ex" data-lg="en"><span class="chip en">EN</span><textarea class="fit" id="rExEn" rows="2" placeholder="İngilizce örnek"></textarea><button class="spk" type="button" data-from="#rExEn" data-lang="en" aria-label="Seslendir"></button></div>
+                <div class="ex" data-lg="de"><span class="chip de">DE</span><textarea class="fit" id="rExDe" rows="2" placeholder="Almanca örnek"></textarea><button class="spk" type="button" data-from="#rExDe" data-lang="de" aria-label="Seslendir"></button></div>
+                <div class="ex" data-lg="tr"><span class="chip tr">TR</span><textarea class="fit" id="rExTr" rows="2" placeholder="Türkçe örnek"></textarea><button class="spk" type="button" data-from="#rExTr" data-lang="tr" aria-label="Seslendir"></button></div>
               </div>
             </div>
             <div>
@@ -608,6 +606,10 @@ main .wrap { padding-bottom: calc(104px + env(safe-area-inset-bottom, 0px)); }
           </div>
           <div class="notice" id="iosNotice" hidden><span>iPhone'da bildirim için: Safari'de Paylaş → Ana Ekrana Ekle, sonra uygulamayı ana ekrandan açıp şifreni girip "Bildirimleri aç"a bas.</span></div>
           <div class="btnrow tight"><button class="btn small" type="button" id="testPushBtn" hidden>Test bildirimi gönder</button></div>
+          <div class="stack" style="gap:8px">
+            <div><b>Çeviri dilleri</b><p class="hint">Kapattığın dil hiçbir yerde görünmez ve tekrarda sorulmaz. Arka planda yine kaydedilir, tekrar açınca geri gelir.</p></div>
+            <div class="modes three" id="langToggles"><button type="button" data-l="en" aria-pressed="true">İngilizce</button><button type="button" data-l="de" aria-pressed="true">Almanca</button><button type="button" data-l="tr" aria-pressed="true">Türkçe</button></div>
+          </div>
           <div class="srow">
             <div class="grow"><b>Günün kelimesi</b><p class="hint" id="autoHint">O gün hiç kelime eklemezsen, ertesi gün bildirim saatinde senin kelimelerinle ilgili yeni bir kelime eklenir.</p></div>
             <button class="btn small on" type="button" id="autoBtn" aria-pressed="true">Açık</button>
@@ -717,6 +719,19 @@ main .wrap { padding-bottom: calc(104px + env(safe-area-inset-bottom, 0px)); }
     clearTimeout(toastTimer); if (!(action && action.sticky)) toastTimer = setTimeout(() => t.classList.remove('show'), action ? 7000 : 2200);
   }
 
+  // ---------- which translation languages are shown (this phone) ----------
+  function shownLangs() {
+    let v = null; try { v = JSON.parse(localStorage.getItem('kd.langs') || 'null'); } catch (e) {}
+    v = Array.isArray(v) ? LANGS.filter((l) => v.includes(l)) : LANGS.slice();
+    return v.length ? v : LANGS.slice();
+  }
+  function applyLangs() {
+    const on = shownLangs();
+    LANGS.forEach((l) => document.documentElement.classList.toggle('hide-' + l, !on.includes(l)));
+    const sm = document.querySelector('.brand small'); if (sm) sm.textContent = on.map((l) => l.toUpperCase()).join(' · ');
+    document.querySelectorAll('#langToggles button').forEach((b) => b.setAttribute('aria-pressed', String(on.includes(b.dataset.l))));
+  }
+
   // ---------- speech ----------
   const canSpeak = typeof window.speechSynthesis !== 'undefined' && typeof window.SpeechSynthesisUtterance !== 'undefined';
   function speak(text, lang) {
@@ -728,11 +743,13 @@ main .wrap { padding-bottom: calc(104px + env(safe-area-inset-bottom, 0px)); }
       window.speechSynthesis.speak(u);
     } catch (e) {}
   }
+  document.querySelectorAll('.spk[data-from]').forEach((x) => { x.innerHTML = SPK_SVG; x.hidden = !canSpeak; });
   const spkHTML = (text, lang) => canSpeak && text ? '<button class="spk" type="button" data-say="' + esc(text) + '" data-lang="' + esc(lang) + '" aria-label="Seslendir">' + SPK_SVG + '</button>' : '';
   document.addEventListener('click', (e) => {
     const b = e.target.closest('.spk'); if (!b) return;
     e.stopPropagation(); e.preventDefault();
-    speak(b.dataset.say, b.dataset.lang);
+    const from = b.dataset.from ? $(b.dataset.from) : null;
+    speak(from ? from.value : b.dataset.say, b.dataset.lang);
   }, true);
 
   function allWords() { return state.local.concat(state.words); }
@@ -790,11 +807,6 @@ main .wrap { padding-bottom: calc(104px + env(safe-area-inset-bottom, 0px)); }
   window.addEventListener('hashchange', route);
 
   // ---------- source language picker / bulk toggle ----------
-  $('#langSel').addEventListener('change', (e) => {
-    state.lang = e.target.value;
-    $('#langOther').hidden = state.lang !== 'other';
-    if (state.lang === 'other') $('#langOther').focus();
-  });
   $('#bulkToggle').addEventListener('click', () => {
     state.bulkMode = !state.bulkMode;
     $('#term').hidden = state.bulkMode; $('#terms').hidden = !state.bulkMode;
@@ -824,7 +836,7 @@ main .wrap { padding-bottom: calc(104px + env(safe-area-inset-bottom, 0px)); }
   function sourceLine(lang, pinned) {
     if (pinned) return 'The input is the ' + pinned.langName + ' word/phrase "' + pinned.form + '". Interpret it only that way.';
     if (lang === 'auto') return 'unknown. Detect it. ' + SRC_RULES;
-    if (lang === 'other') return ($('#langOther').value.trim() || 'another language than English, German or Turkish') + '. Interpret the input only in that language.';
+    if (lang === 'other') return 'another language than English, German or Turkish. Interpret the input only in that language.';
     return LANG_NAME[lang] + ' (' + lang + '). Interpret the input only in that language.';
   }
   // `pinned` = {langName, form}: the viewer picked an alternative reading of the input
@@ -906,7 +918,7 @@ main .wrap { padding-bottom: calc(104px + env(safe-area-inset-bottom, 0px)); }
   function openManual(term) {
     let lang = state.lang === 'auto' ? guessLang(term) : state.lang;
     if (lang === 'other') lang = 'xx';
-    showResult({ typed: term, lang, langName: LANG_NAME[lang] || $('#langOther').value.trim() || '', source: isTarget(lang) ? '' : term,
+    showResult({ typed: term, lang, langName: LANG_NAME[lang] || '', source: isTarget(lang) ? '' : term,
       en: lang === 'en' ? term : '', de: lang === 'de' ? term : '', tr: lang === 'tr' ? term : '',
       plural: '', pos: 'other', note: '', example: { en: '', de: '', tr: '' }, alternatives: [] });
     $('#formHint').textContent = 'Otomatik çeviri şu an yok; karşılıkları kendin yazabilirsin.';
@@ -1075,7 +1087,7 @@ main .wrap { padding-bottom: calc(104px + env(safe-area-inset-bottom, 0px)); }
       return '<div class="bitem" data-i="' + i + '"><div class="bhead"><input type="checkbox" data-k="on"' + (it.on ? ' checked' : '') + ' aria-label="Bu kelimeyi ekle"><span class="term">' + esc(isTarget(d.lang) ? d[d.lang] || d.typed : d.source || d.typed) + '</span>' +
         '<span class="hint">' + esc(d.langName || '') + (POS_TR[d.pos] ? ' · ' + POS_TR[d.pos] : '') + '</span>' + (dup ? '<span class="pill">zaten var</span>' : '') + '</div>' +
         srcRow +
-        LANGS.map((l) => '<div class="trow"><span class="chip ' + l + '">' + l.toUpperCase() + '</span><input type="text" data-k="' + l + '" value="' + esc(d[l]) + '" placeholder="' + LANG_NAME[l] + '"></div>').join('') +
+        LANGS.map((l) => '<div class="trow" data-lg="' + l + '"><span class="chip ' + l + '">' + l.toUpperCase() + '</span><input type="text" data-k="' + l + '" value="' + esc(d[l]) + '" placeholder="' + LANG_NAME[l] + '"></div>').join('') +
         (d.plural ? '<div class="trow"><span class="chip de" style="opacity:.55">PL</span><input type="text" data-k="plural" value="' + esc(d.plural) + '"></div>' : '') +
         '</div>';
     }).join('');
@@ -1132,7 +1144,7 @@ main .wrap { padding-bottom: calc(104px + env(safe-area-inset-bottom, 0px)); }
     const f = frontOf(w);
     const rows = [];
     if (f.lang !== w.lang) rows.push({ lang: w.lang, text: w.term + (w.lang === 'de' && w.plural ? ' · ' + w.plural : '') });
-    LANGS.forEach((l) => { if (l !== f.lang && l !== w.lang && w[l]) rows.push({ lang: l, text: w[l] + (l === 'de' && w.plural ? ' · ' + w.plural : '') }); });
+    shownLangs().forEach((l) => { if (l !== f.lang && l !== w.lang && w[l]) rows.push({ lang: l, text: w[l] + (l === 'de' && w.plural ? ' · ' + w.plural : '') }); });
     return rows;
   }
   const normAns = (s) => norm(s).replace(/\s·.*$/, '').replace(/[.,;:!?'’"“”]/g, '').replace(/\s+/g, ' ').trim();
@@ -1352,7 +1364,7 @@ main .wrap { padding-bottom: calc(104px + env(safe-area-inset-bottom, 0px)); }
         return '<div class="arow ' + (m.ok ? 'ok' : 'no') + '"><span class="' + chipCls(row.lang) + '">' + esc(chipTxt(row.lang)) + '</span><span>' + esc(row.text) +
           '<span class="you">' + (m.ok ? '✓ ' : '✗ ') + (m.typed ? 'yazdığın: ' + esc(m.typed) : 'boş bıraktın') + (m.note ? ' · ' + esc(m.note) : '') + '</span></span>' + spkHTML(row.text, row.lang) + '</div>';
       }).join('');
-      const exs = LANGS.filter((l) => w.example && w.example[l]).map((l) => '<div class="exline"><span class="chip ' + l + '">' + l.toUpperCase() + '</span><span>' + esc(w.example[l]) + '</span></div>').join('');
+      const exs = LANGS.filter((l) => w.example && w.example[l]).map((l) => '<div class="exline" data-lg="' + l + '"><span class="chip ' + l + '">' + l.toUpperCase() + '</span><span>' + esc(w.example[l]) + '</span>' + spkHTML(w.example[l], l) + '</div>').join('');
       const sug = r ? (r.sug || (r.ok ? 'ok' : 'miss')) : null;
       const cls = (g, base) => base + (sug && sug !== g ? ' dim' : '');
       html += '<div class="answer">' + rows + (exs ? '<div class="exs">' + exs + '</div>' : '') + (w.note ? '<p class="hint">' + esc(w.note) + '</p>' : '') + (rev.fallbackNote && r && r.kind === 'write' ? '<p class="hint">' + esc(rev.fallbackNote) + '</p>' : '') + '</div>' +
@@ -1412,9 +1424,9 @@ main .wrap { padding-bottom: calc(104px + env(safe-area-inset-bottom, 0px)); }
 
   function wordHTML(w) {
     const others = LANGS.filter((l) => l !== w.lang && w[l]).map((l) =>
-      '<span><span class="chip ' + l + '">' + l.toUpperCase() + '</span>' + esc(w[l]) + '</span>').join('');
+      '<span data-lg="' + l + '"><span class="chip ' + l + '">' + l.toUpperCase() + '</span>' + esc(w[l]) + '</span>').join('');
     const exs = LANGS.filter((l) => w.example && w.example[l]).map((l) =>
-      '<div class="exline"><span class="chip ' + l + '">' + l.toUpperCase() + '</span><span>' + esc(w.example[l]) + '</span></div>').join('');
+      '<div class="exline" data-lg="' + l + '"><span class="chip ' + l + '">' + l.toUpperCase() + '</span><span>' + esc(w.example[l]) + '</span>' + spkHTML(w.example[l], l) + '</div>').join('');
     const meta = [];
     if (!isTarget(w.lang) && w.langName) meta.push(esc(w.langName));
     if (w.plural) meta.push('Çoğul: ' + esc(w.plural));
@@ -1444,9 +1456,9 @@ main .wrap { padding-bottom: calc(104px + env(safe-area-inset-bottom, 0px)); }
     if (!isTarget(w.lang)) rows.push(['src', chipCls(w.lang), chipTxt(w.lang), w.term, 'Kaynak dildeki hali']);
     rows.push(['en', 'chip en', 'EN', w.en, 'İngilizce'], ['de', 'chip de', 'DE', w.de, 'Almanca'], ['pl', 'chip de', 'PL', w.plural, 'Çoğul (Almanca isim)'], ['tr', 'chip tr', 'TR', w.tr, 'Türkçe']);
     return '<div class="stack edit">' +
-      rows.map(([k, cls, c, v, ph]) => '<div class="trow"><span class="' + cls + '"' + (k === 'pl' ? ' style="opacity:.55"' : '') + '>' + esc(c) + '</span><textarea class="fit one" rows="1" data-k="' + k + '" placeholder="' + esc(ph) + '">' + esc(v || '') + '</textarea></div>').join('') +
+      rows.map(([k, cls, c, v, ph]) => '<div class="trow"' + (k === 'pl' ? ' data-lg="de"' : isTarget(k) ? ' data-lg="' + k + '"' : '') + '><span class="' + cls + '"' + (k === 'pl' ? ' style="opacity:.55"' : '') + '>' + esc(c) + '</span><textarea class="fit one" rows="1" data-k="' + k + '" placeholder="' + esc(ph) + '">' + esc(v || '') + '</textarea></div>').join('') +
       '<div class="row" style="justify-content:space-between;margin:4px 0 -4px"><label class="lbl" style="margin:0">Örnek cümle</label>' + (state.sample && !state.sampleOff ? '<button class="linkish egen" type="button">Örnek üret</button>' : '') + '</div>' +
-      LANGS.map((l) => '<div class="ex"><span class="chip ' + l + '">' + l.toUpperCase() + '</span><textarea class="fit" data-k="ex-' + l + '" rows="2">' + esc(w.example && w.example[l] || '') + '</textarea></div>').join('') +
+      LANGS.map((l) => '<div class="ex" data-lg="' + l + '"><span class="chip ' + l + '">' + l.toUpperCase() + '</span><textarea class="fit" data-k="ex-' + l + '" rows="2">' + esc(w.example && w.example[l] || '') + '</textarea></div>').join('') +
       '<textarea class="fit" rows="1" data-k="note" placeholder="Not (isteğe bağlı)">' + esc(w.note || '') + '</textarea>' +
       '<div class="btnrow"><button class="btn small ghost ecancel" type="button">Vazgeç</button><button class="btn small primary esave" type="button">Kaydet</button></div>' +
     '</div>';
@@ -1834,6 +1846,16 @@ main .wrap { padding-bottom: calc(104px + env(safe-area-inset-bottom, 0px)); }
   // "Son eklenenler" open/closed is remembered on this phone
   try { if (localStorage.getItem('kd.recentClosed') === '1') $('#recentFold').open = false; } catch (e) {}
   $('#recentFold').addEventListener('toggle', () => { try { localStorage.setItem('kd.recentClosed', $('#recentFold').open ? '0' : '1'); } catch (e) {} });
+  $('#langToggles').addEventListener('click', (e) => {
+    const b = e.target.closest('button[data-l]'); if (!b) return;
+    const on = shownLangs(); const l = b.dataset.l;
+    const next = on.includes(l) ? on.filter((x) => x !== l) : LANGS.filter((x) => on.includes(x) || x === l);
+    if (!next.length) { toast('En az bir dil açık kalmalı.'); return; }
+    try { localStorage.setItem('kd.langs', JSON.stringify(next)); } catch (err) {}
+    applyLangs();
+    if (!$('#view-tekrar').hidden || rev.active) renderReview();
+  });
+  applyLangs();
   $('#setBack').addEventListener('click', () => { location.hash = '#' + lastView; });
   $('#resetBtn').addEventListener('click', () => {
     if (!data.words.length) { toast('Kelime yok.'); return; }
@@ -1925,7 +1947,7 @@ main .wrap { padding-bottom: calc(104px + env(safe-area-inset-bottom, 0px)); }
   // Updates: look for a new version on start and every time the app comes back to the foreground
   // (an installed iPhone app resumes instead of reloading). A new version applies itself right away
   // unless you're typing or in the middle of a review; then a "Yenile" prompt stays until tapped.
-  const APP_VERSION = 'kd-v11';
+  const APP_VERSION = 'kd-v12';
   if ('serviceWorker' in navigator) {
     let reloading = false;
     const busy = () => { const a = document.activeElement; return rev.active || !!(a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && a.value); };
