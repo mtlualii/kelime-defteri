@@ -363,6 +363,25 @@ textarea.fit.one { line-height: 1.35; }
 .ex { grid-template-columns: 34px 1fr auto; }
 .ex .spk { margin-top: 8px; }
 
+/* language dropdown */
+.dd { position: relative; }
+.dd > summary { list-style: none; cursor: pointer; display: flex; align-items: center; justify-content: space-between; gap: 10px; background: var(--card-2); border: 1px solid var(--line); border-radius: 12px; padding: 10px 14px; font-weight: 600; }
+.dd > summary::-webkit-details-marker { display: none; }
+.dd > summary::after { content: "▾"; color: var(--muted); transition: transform .15s; }
+.dd[open] > summary::after { transform: rotate(180deg); }
+.dd > summary span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ddmenu { position: absolute; left: 0; right: 0; top: calc(100% + 6px); z-index: 12; background: var(--card); border: 1px solid var(--line); border-radius: 14px; box-shadow: var(--shadow-lg), var(--shadow); padding: 6px; display: grid; max-height: 60vh; overflow: auto; }
+.ddmenu button { font: inherit; display: flex; align-items: center; gap: 10px; background: none; border: 0; color: var(--fg); padding: 10px 10px; border-radius: 10px; text-align: left; cursor: pointer; }
+.ddmenu button:active { background: var(--card-2); }
+.ddmenu .ck { width: 20px; height: 20px; border-radius: 6px; border: 1.5px solid var(--line); flex: 0 0 auto; display: grid; place-items: center; font-size: 13px; color: var(--accent-fg); }
+.ddmenu button[aria-checked="true"] .ck { background: var(--accent); border-color: var(--accent); }
+.ddmenu button[aria-checked="true"] .ck::after { content: "✓"; font-weight: 700; }
+.ddmenu .chip { width: 30px; height: 20px; font-size: 10px; }
+.adv { padding-top: 4px; }
+.confirmbox { flex-wrap: wrap; align-items: center; }
+.confirmbox .btnrow { margin-left: auto; }
+.adv > summary b { font-size: 15px; }
+
 /* header gear + settings screen */
 .hright { display: flex; align-items: center; gap: 10px; }
 .gear { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 12px; color: var(--muted); border: 1px solid color-mix(in srgb, var(--line) 80%, transparent); background: var(--card); flex: 0 0 auto; }
@@ -599,10 +618,9 @@ main .wrap { padding-bottom: calc(104px + env(safe-area-inset-bottom, 0px)); }
             <input type="time" id="remindAt" value="08:35" step="300" aria-label="Bildirim saati">
           </div>
           <div class="notice" id="iosNotice" hidden><span>iPhone'da bildirim için: Safari'de Paylaş → Ana Ekrana Ekle, sonra uygulamayı ana ekrandan açıp şifreni girip "Bildirimleri aç"a bas.</span></div>
-          <div class="btnrow tight"><button class="btn small" type="button" id="testPushBtn" hidden>Test bildirimi gönder</button></div>
           <div class="stack" style="gap:8px">
             <div><b>Çeviri dilleri</b><p class="hint">Seçtiğin dillerde çeviri ve örnek cümle gelir. Kapattığın dil görünmez ve tekrarda sorulmaz; kayıtlı çevirileri silinmez.</p></div>
-            <div class="filters" id="langToggles"></div>
+            <details class="dd" id="langDD"><summary><span id="langSum">İngilizce, Almanca, Türkçe</span></summary><div class="ddmenu" id="langToggles"></div></details>
             <button class="btn small" type="button" id="fillBtn" hidden>Eksik çevirileri tamamla</button>
           </div>
           <div class="srow">
@@ -610,17 +628,26 @@ main .wrap { padding-bottom: calc(104px + env(safe-area-inset-bottom, 0px)); }
             <button class="btn small on" type="button" id="autoBtn" aria-pressed="true">Açık</button>
           </div>
           <div class="srow">
-            <div class="grow"><b>Yedek</b><p class="hint" id="syncHint">Kelimeler bu cihazda saklanır ve sunucuya yedeklenir.</p></div>
+            <div class="grow"><b>İlerlemeyi sıfırla</b><p class="hint">Bütün kelimeler yeni eklenmiş gibi olur; hepsi bugün tekrar sorulur. Kelimeler silinmez.</p></div>
+            <button class="btn small danger" type="button" id="resetBtn">Sıfırla</button>
+          </div>
+          <div class="notice err confirmbox" id="resetAsk" hidden>
+            <span class="grow"><b>Emin misin?</b> Bütün kelimelerin tekrar geçmişi silinecek ve hepsi bugün yeniden sorulacak. Bu geri alınamaz.</span>
+            <div class="btnrow tight"><button class="btn small" type="button" id="resetNo">Vazgeç</button><button class="btn small bad" type="button" id="resetYes">Evet, sıfırla</button></div>
+          </div>
+          <details class="fold adv">
+            <summary><b>Gelişmiş</b></summary>
+            <div class="stack">
+          <div class="srow">
+            <div class="grow"><b>Yedek</b><p class="hint" id="syncHint">Kelimeler kendiliğinden yedeklenir; telefon değişirse geri gelir.</p></div>
             <button class="btn small" type="button" id="syncBtn">Şimdi yedekle</button>
           </div>
           <div class="srow">
             <div class="grow"><b>Erişim şifresi</b><p class="hint" id="tokenHint">—</p></div>
             <button class="btn small" type="button" id="tokenBtn">Değiştir</button>
           </div>
-          <div class="srow">
-            <div class="grow"><b>İlerlemeyi sıfırla</b><p class="hint">Bütün kelimeler yeni eklenmiş gibi olur; hepsi bugün tekrar sorulur. Kelimeler silinmez.</p></div>
-            <button class="btn small danger" type="button" id="resetBtn">Sıfırla</button>
-          </div>
+            </div>
+          </details>
           <p class="hint" id="appVersion" style="text-align:right"></p>
         </section>
       </div>
@@ -730,7 +757,8 @@ main .wrap { padding-bottom: calc(104px + env(safe-area-inset-bottom, 0px)); }
     const sm = document.querySelector('.brand small');
     if (sm) sm.textContent = LANGS.slice(0, 4).map((l) => l.toUpperCase()).join(' · ') + (LANGS.length > 4 ? ' +' + (LANGS.length - 4) : '');
     const box = $('#langToggles');
-    if (box) box.innerHTML = ALL_LANGS.map((l) => '<button type="button" data-l="' + l + '" aria-pressed="' + LANGS.includes(l) + '">' + LANG_NAME[l] + '</button>').join('');
+    if (box) box.innerHTML = ALL_LANGS.map((l) => '<button type="button" role="menuitemcheckbox" data-l="' + l + '" aria-checked="' + LANGS.includes(l) + '"><span class="ck"></span><span class="' + chipCls(l) + '">' + l.toUpperCase() + '</span>' + LANG_NAME[l] + '</button>').join('');
+    const sum = $('#langSum'); if (sum) sum.textContent = LANGS.map((l) => LANG_NAME[l]).join(', ');
     const fb = $('#fillBtn'); if (fb) { const n = missingCount(); fb.hidden = !n || !state.sample || state.sampleOff; fb.textContent = 'Eksik çevirileri tamamla (' + n + ' kelime)'; }
   }
 
@@ -1863,6 +1891,7 @@ main .wrap { padding-bottom: calc(104px + env(safe-area-inset-bottom, 0px)); }
     if (!next.length) { toast('En az bir dil açık kalmalı.'); return; }
     setLangs(next, true);
   });
+  document.addEventListener('click', (e) => { const dd = $('#langDD'); if (dd && dd.open && !dd.contains(e.target)) dd.open = false; });
   function setLangs(next, save) {
     LANGS = ALL_LANGS.filter((x) => next.includes(x));
     try { localStorage.setItem('kd.langs', JSON.stringify(LANGS)); } catch (err) {}
@@ -1900,7 +1929,12 @@ main .wrap { padding-bottom: calc(104px + env(safe-area-inset-bottom, 0px)); }
   $('#setBack').addEventListener('click', () => { location.hash = '#' + lastView; });
   $('#resetBtn').addEventListener('click', () => {
     if (!data.words.length) { toast('Kelime yok.'); return; }
-    if (!window.confirm('Bütün kelimelerin tekrar geçmişi silinsin ve hepsi yeni gibi bugün sorulsun mu?')) return;
+    $('#resetAsk').hidden = false; $('#resetBtn').disabled = true;
+    $('#resetAsk').scrollIntoView({ behavior: 'smooth', block: 'center' });
+  });
+  $('#resetNo').addEventListener('click', () => { $('#resetAsk').hidden = true; $('#resetBtn').disabled = false; });
+  $('#resetYes').addEventListener('click', () => {
+    $('#resetAsk').hidden = true; $('#resetBtn').disabled = false;
     const today = todayISO(), now = nowISO();
     data.words.forEach((w) => { Object.assign(w, { due: today, interval: 0, reps: 0, lapses: 0, ease: 2.5, status: 'new', updatedAt: now }); delete w.lastReview; delete w.lastResult; });
     persist('words');
@@ -1946,12 +1980,6 @@ main .wrap { padding-bottom: calc(104px + env(safe-area-inset-bottom, 0px)); }
   $('#pushBtn').addEventListener('click', async () => { (await pushState()) === 'on' ? disablePush() : enablePush(); });
   $('#nudgeBtn').addEventListener('click', enablePush);
   $('#nudgeClose').addEventListener('click', () => { lsSet(NUDGE_KEY, '1'); $('#pushNudge').hidden = true; });
-  $('#testPushBtn').addEventListener('click', async () => {
-    const btn = $('#testPushBtn'); btn.disabled = true;
-    try { const r = await api('POST', '/api/test-push'); toast(r.sent ? 'Test bildirimi gönderildi (' + r.sent + ')' : 'Gönderilemedi: ' + JSON.stringify(r.results && r.results[0] && r.results[0].status)); }
-    catch (err) { toast('Gönderilemedi: ' + apiCopy(err.code)); }
-    btn.disabled = false;
-  });
 
   let remindAt = '08:35';
   $('#remindAt').addEventListener('change', async (e) => {
@@ -1978,7 +2006,6 @@ main .wrap { padding-bottom: calc(104px + env(safe-area-inset-bottom, 0px)); }
     if (ps === 'unsupported') { btn.hidden = true; hint.textContent = isIOS && !standalone ? 'iPhone\'da bildirim için uygulamayı ana ekrana eklemen gerekir.' : 'Bu tarayıcı bildirim desteklemiyor.'; }
     else if (ps === 'denied') { btn.hidden = true; hint.textContent = 'Bildirim izni reddedilmiş; tarayıcı/uygulama ayarlarından aç.'; }
     else { btn.hidden = false; btn.textContent = ps === 'on' ? 'Kapat' : 'Bildirimleri aç'; hint.textContent = (ps === 'on' ? 'Açık. ' : '') + 'Her gün ' + remindAt + ' saatinde tekrar edilecek kelimeleri hatırlatır.'; }
-    $('#testPushBtn').hidden = ps !== 'on';
     $('#pushNudge').hidden = !(ps === 'off' && getToken() && !lsGet(NUDGE_KEY)) ;
     if (me && me.settings && Array.isArray(me.settings.langs)) {   // keep the phone and the server (word of the day) on the same languages
       let local = null; try { local = localStorage.getItem('kd.langs'); } catch (e) {}
@@ -1993,7 +2020,7 @@ main .wrap { padding-bottom: calc(104px + env(safe-area-inset-bottom, 0px)); }
   // Updates: look for a new version on start and every time the app comes back to the foreground
   // (an installed iPhone app resumes instead of reloading). A new version applies itself right away
   // unless you're typing or in the middle of a review; then a "Yenile" prompt stays until tapped.
-  const APP_VERSION = 'kd-v13';
+  const APP_VERSION = 'kd-v14';
   if ('serviceWorker' in navigator) {
     let reloading = false;
     const busy = () => { const a = document.activeElement; return rev.active || !!(a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && a.value); };
