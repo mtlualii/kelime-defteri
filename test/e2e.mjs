@@ -50,8 +50,8 @@ let s = await api('GET', '/api/sync'); assert.equal(s.json.data.words.length, 6,
 // translate + save a word through the mock
 await page.fill('#term', 'Gelassenheit'); await page.click('#translateBtn');
 await page.waitForSelector('#result:not([hidden])', { timeout: 15000 });
-assert.equal(await page.inputValue('#rEn'), 'serenity');
-assert.equal(await page.inputValue('#rDe'), 'die Gelassenheit');
+assert.equal(await page.inputValue('#r-en'), 'serenity');
+assert.equal(await page.inputValue('#r-de'), 'die Gelassenheit');
 await page.screenshot({ path: out + '/e2e-02-translated.png' });
 await page.click('#saveBtn');
 await page.waitForFunction(() => document.querySelector('#count').textContent.startsWith('7 kelime'), null, { timeout: 5000 });

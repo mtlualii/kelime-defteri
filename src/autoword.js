@@ -2,7 +2,10 @@
 // related to the words already in the notebook. Pure helpers, unit tested in Node.
 import { todayIn } from './remind.js';
 
-const TARGET = ['en', 'de', 'tr'];
+export const ALL_LANGS = ['en', 'zh', 'hi', 'es', 'ar', 'fr', 'bn', 'pt', 'ru', 'id', 'de', 'tr'];
+const LANG_EN = { en: 'English', zh: 'Mandarin Chinese (simplified characters, then pinyin in parentheses)', hi: 'Hindi (Devanagari, then Latin transliteration in parentheses)', es: 'Spanish', ar: 'Arabic (Arabic script, then Latin transliteration in parentheses)', fr: 'French', bn: 'Bengali (Bengali script, then Latin transliteration in parentheses)', pt: 'Portuguese', ru: 'Russian (Cyrillic, then Latin transliteration in parentheses)', id: 'Indonesian', de: 'German', tr: 'Turkish' };
+export const DEFAULT_LANGS = ['en', 'de', 'tr'];
+const pickLangs = (langs) => { const v = ALL_LANGS.filter((l) => (langs || []).includes(l)); return v.length ? v : DEFAULT_LANGS; };
 const str = (v) => (v === null || v === undefined || v === 'null') ? '' : String(v).trim();
 
 /** Local calendar day before `today` (YYYY-MM-DD). */
@@ -27,63 +30,65 @@ export function shouldAutoAdd({ data, settings, lastAuto, tz, now = Date.now() }
   return { add: true, today, reason: 'ok' };
 }
 
-const FIELDS = [
+const fieldsFor = (langs) => [
   '"lang": "two-letter ISO 639-1 code of the word\'s language, e.g. en, de, ar",',
   ' "langName": "Turkish name of that language, e.g. Arapça",',
-  ' "source": "only when lang is not en, de or tr: the word in its own script followed by the Latin spelling in parentheses, e.g. ممرّ (memer); otherwise empty",',
-  ' "en": "English equivalent in dictionary form",',
-  ' "de": "German equivalent in dictionary form; for a noun include its article, e.g. der Tisch",',
-  ' "tr": "Turkish equivalent in dictionary form",',
-  ' "plural": "for a German noun its plural with article; otherwise null",',
+  ' "source": "only when lang is not one of ' + langs.join(', ') + ': the word in its own script followed by the Latin spelling in parentheses, e.g. ممرّ (memer); otherwise empty",',
+  ...langs.map((l) => ' "' + l + '": "' + LANG_EN[l] + ' equivalent in dictionary form' + (l === 'de' ? '; for a noun include its article, e.g. der Tisch' : '') + '",'),
+  langs.includes('de') ? ' "plural": "for a German noun its plural with article; otherwise null",' : ' "plural": null,',
   ' "pos": "noun" | "verb" | "adjective" | "adverb" | "phrase" | "other",',
   ' "note": "one short note in Turkish (at most 12 words) about usage or register; or null",',
   ' "why": "in Turkish, at most 12 words: how this word relates to the learner\'s words",',
-  ' "example": {"en": "one natural English sentence using the word", "de": "the same sentence in German", "tr": "the same sentence in Turkish"}',
+  ' "example": {' + langs.map((l, i) => '"' + l + '": "' + (i ? 'the same sentence in ' + LANG_EN[l].split(' (')[0] : 'one natural ' + LANG_EN[l].split(' (')[0] + ' sentence using the word') + '"').join(', ') + '}',
 ].join('\n');
 
+
 /** Prompt asking for one new word that fits the notebook's themes, languages and level. */
-export function autoWordPrompt(words) {
-  const list = words.slice(0, 300).map((w) => '- ' + str(w.term || w.typed) + ' [' + str(w.lang) + '] = ' + str(w.en || w.tr));
-  const langs = {};
-  words.forEach((w) => { langs[w.lang] = (langs[w.lang] || 0) + 1; });
+export function autoWordPrompt(words, langs) {
+  langs = pickLangs(langs);
+  const list = words.slice(0, 300).map((w) => '- ' + str(w.term || w.typed) + ' [' + str(w.lang) + '] = ' + str(w.en || w.tr || w[langs.find((l) => w[l])]));
+  const counts = {};
+  words.forEach((w) => { counts[w.lang] = (counts[w.lang] || 0) + 1; });
   return [
-    'You are a precise multilingual dictionary for a Turkish speaker who is learning English and German and also knows Arabic.',
+    'You are a precise multilingual dictionary for a Turkish-speaking language learner.',
     'These are the words the learner has saved so far (word [language] = meaning):',
     list.join('\n'),
     '',
-    'Pick ONE new word for them to learn today. It must be related to the saved words as a whole: same themes, same register and difficulty, and in one of the languages they save words in (counts: ' + JSON.stringify(langs) + '; choose the language in roughly that proportion).',
+    'Pick ONE new word for them to learn today. It must be related to the saved words as a whole: same themes, same register and difficulty, and in one of the languages they save words in (counts: ' + JSON.stringify(counts) + '; choose the language in roughly that proportion).',
     'It must NOT be any saved word, a form of one, or a translation of one. Prefer a genuinely useful word an educated reader meets.',
     '',
     'Reply with ONLY one JSON object and no other text, with exactly these keys:',
-    '{' + FIELDS + '}',
+    '{' + fieldsFor(langs) + '}',
     '',
-    'Rules: en, de and tr must always be filled. Use natural, modern wording.',
+    'Target languages: ' + langs.join(', ') + '. Rules: every target language field must be filled. Use natural, modern wording.',
   ].join('\n');
 }
 
 const norm = (s) => str(s).toLocaleLowerCase('tr-TR').replace(/^(der|die|das|to|the|a|an)\s+/, '').replace(/\s*\(.*\)\s*$/, '');
 
 /** Turns the model's JSON into a word document like the app saves. Returns null when unusable or a duplicate. */
-export function autoDoc(r, words, today, nowISO) {
+export function autoDoc(r, words, today, nowISO, langs) {
+  langs = pickLangs(langs);
   if (!r || typeof r !== 'object') return null;
   const lang = str(r.lang).toLowerCase().slice(0, 3) || 'en';
-  const en = str(r.en), de = str(r.de), tr = str(r.tr);
-  if (!en || !de || !tr) return null;
-  const target = TARGET.includes(lang);
+  const vals = Object.fromEntries(langs.map((l) => [l, str(r[l])]));
+  if (langs.some((l) => !vals[l])) return null;
+  const en = vals.en || vals[langs[0]];
+  const target = langs.includes(lang);
   const source = target ? '' : str(r.source);
-  const term = target ? ({ en, de, tr })[lang] : source;
+  const term = target ? vals[lang] : source;
   if (!term) return null;
   const seen = new Set();
-  words.forEach((w) => [w.term, w.typed, w.source, w.en, w.de, w.tr].forEach((t) => { const n = norm(t); if (n) seen.add(n); }));
+  words.forEach((w) => [w.term, w.typed, w.source, ...ALL_LANGS.map((l) => w[l])].forEach((t) => { const n = norm(t); if (n) seen.add(n); }));
   if (seen.has(norm(term)) || (!target && seen.has(norm(en)))) return null;
   const ex = r.example && typeof r.example === 'object' ? r.example : {};
   const why = str(r.why);
   return {
     id: 'auto-' + today + '-' + Math.random().toString(36).slice(2, 8),
     term, lang, langName: str(r.langName), typed: term, source,
-    en, de, tr, plural: str(r.plural), pos: str(r.pos) || 'other',
+    ...vals, plural: str(r.plural), pos: str(r.pos) || 'other',
     note: [why && ('Günün kelimesi: ' + why), str(r.note)].filter(Boolean).join(' · '),
-    example: { en: str(ex.en), de: str(ex.de), tr: str(ex.tr) },
+    example: Object.fromEntries(langs.map((l) => [l, str(ex[l])])),
     createdAt: nowISO, updatedAt: nowISO,
     due: today, interval: 0, reps: 0, lapses: 0, ease: 2.5, status: 'new', auto: true,
   };

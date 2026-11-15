@@ -12,5 +12,5 @@ await p.fill('#rNote', long);
 const h1 = await p.$eval('#rNote', (t) => [t.clientHeight, t.scrollHeight]); console.log('note client/scroll', h1);
 assert.ok(h1[0] >= h1[1] - 2, 'note shows all its text');
 await p.locator('#rNote').scrollIntoViewIfNeeded(); await p.screenshot({ path: 'test/out/note-long.png' });
-await p.press('#rEn', 'Enter'); assert.equal(await p.inputValue('#rEn'), 'serenity', 'Enter adds no newline in one-line fields');
+await p.press('#r-en', 'Enter'); assert.equal(await p.inputValue('#r-en'), 'serenity', 'Enter adds no newline in one-line fields');
 await b.close(); if (errs.length) { console.log(errs); process.exit(1); } console.log('note OK');

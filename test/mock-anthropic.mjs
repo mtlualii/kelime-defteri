@@ -6,6 +6,18 @@ const port = Number(process.argv[2] || 9797);
 const seen = [];
 
 function answerFor(prompt) {
+  const out = answerFor0(prompt);
+  // fill any extra target languages the prompt asks for ("Target languages: en, es, tr")
+  const m = prompt.match(/Target languages: ([a-z, ]+)/);
+  const langs = m ? m[1].split(/,\s*/).filter(Boolean) : [];
+  const fill = (o) => { if (!o || typeof o !== 'object' || !o.en) return o; langs.forEach((l) => { if (!o[l]) o[l] = l + ':' + o.en; if (o.example && typeof o.example === 'object' && !o.example[l]) o.example[l] = l + ': example.'; }); return o; };
+  return Array.isArray(out) ? out.map(fill) : (/Reply with ONLY one JSON object \{/.test(prompt) ? out : fill(out));
+}
+function answerFor0(prompt) {
+  if (/Saved words \(JSON\): /.test(prompt)) {
+    const arr = JSON.parse(prompt.match(/Saved words \(JSON\): (\[.*\])/)[1]);
+    return arr.map((w) => Object.assign({ id: w.id, example: Object.fromEntries(w.need.map((l) => [l, l + ' sentence.'])) }, Object.fromEntries(w.need.map((l) => [l, l + ':' + (w.meaning || w.word)]))));
+  }
   if (/Pick ONE new word/.test(prompt)) {
     return { lang: 'en', langName: 'İngilizce', source: '', en: 'castigate', de: 'tadeln', tr: 'şiddetle kınamak', plural: null, pos: 'verb', note: 'Resmî bir kelime.', why: 'ta\'n ve itab gibi kınama anlatıyor', example: { en: 'He was castigated for his remarks.', de: 'Er wurde für seine Worte getadelt.', tr: 'Sözleri yüzünden şiddetle kınandı.' } };
   }

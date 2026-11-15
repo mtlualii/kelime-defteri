@@ -12,7 +12,7 @@ import Anthropic from '@anthropic-ai/sdk';
 import { buildPushPayload } from '@block65/webcrypto-web-push';
 import { todayIn, timeIn, remindDue, validTime, dueWords, reminderText } from './remind.js';
 import { parseJSON } from './util.js';
-import { shouldAutoAdd, autoWordPrompt, autoDoc, mergeData } from './autoword.js';
+import { shouldAutoAdd, autoWordPrompt, autoDoc, mergeData, ALL_LANGS, DEFAULT_LANGS } from './autoword.js';
 
 const JSON_HEADERS = { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' };
 const json = (obj, status = 200) => new Response(JSON.stringify(obj), { status, headers: JSON_HEADERS });
@@ -50,11 +50,12 @@ export class Store extends DurableObject {
 
   async wipe() { await this.ctx.storage.put('data', { words: [], days: {}, deleted: {}, syncedAt: new Date().toISOString() }); await this.ctx.storage.delete('lastAuto'); }
 
-  async getSettings() { return Object.assign({ autoWord: true, remindAt: '08:35' }, (await this.ctx.storage.get('settings')) || {}); }
+  async getSettings() { return Object.assign({ autoWord: true, remindAt: '08:35', langs: DEFAULT_LANGS }, (await this.ctx.storage.get('settings')) || {}); }
   async setSettings(patch) {
     const cur = await this.getSettings();
     if (typeof patch.autoWord === 'boolean') cur.autoWord = patch.autoWord;
     if (validTime(patch.remindAt)) cur.remindAt = patch.remindAt;
+    if (Array.isArray(patch.langs)) { const v = ALL_LANGS.filter((l) => patch.langs.includes(l)); if (v.length) cur.langs = v; }
     await this.ctx.storage.put('settings', cur);
     return cur;
   }
@@ -69,8 +70,8 @@ export class Store extends DurableObject {
     if (!decision.add && !(force && decision.reason !== 'no_words')) return { added: false, reason: decision.reason };
     let doc = null;
     for (let attempt = 0; attempt < 2 && !doc; attempt++) {
-      const r = await callModel(this.env, autoWordPrompt(data.words));
-      doc = autoDoc(r, data.words, decision.today, new Date(now).toISOString());
+      const r = await callModel(this.env, autoWordPrompt(data.words, settings.langs));
+      doc = autoDoc(r, data.words, decision.today, new Date(now).toISOString(), settings.langs);
     }
     if (!doc) return { added: false, reason: 'no_usable_word' };
     const fresh = await this.getData();   // re-read: a sync may have landed while the model was thinking
@@ -182,7 +183,7 @@ export class Store extends DurableObject {
       if (!due.length && !force) { out.skipped++; out.results.push({ endpoint: short, today, due: 0, status: 'nothing_due' }); continue; }
       const message = {
         title: 'Kelime Defteri',
-        body: (due.length ? reminderText(due) : 'Test bildirimi: bildirimler çalışıyor 🎉') + (daily ? '\n✨ Günün kelimesi: ' + daily.term + ' = ' + daily.tr : ''),
+        body: (due.length ? reminderText(due) : 'Test bildirimi: bildirimler çalışıyor 🎉') + (daily ? '\n✨ Günün kelimesi: ' + daily.term + ' = ' + (daily.tr || daily.en || daily[(Object.keys(daily.example || {})[0])] || '') : ''),
         url: '/#tekrar',
         tag: 'kd-' + today,
       };

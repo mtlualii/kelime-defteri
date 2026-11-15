@@ -29,3 +29,9 @@ m = mergeData({ words: [AUTO, A, B] }, { words: [A], deleted: { b: '2' } });
 assert.deepEqual(m.words.map((x) => x.id), ['a', 'auto'], 'tombstone removes b');
 m = mergeData(null, { words: [A] }); assert.equal(m.words.length, 1);
 console.log('autoword OK');
+// other target languages
+const es = autoDoc({ lang: 'es', en: 'reproach', es: 'reprochar', tr: 'sitem etmek', example: { es: 'a', en: 'b', tr: 'c' } }, [], 't', 'n', ['en', 'es', 'tr']);
+assert.equal(es.term, 'reprochar'); assert.equal(es.es, 'reprochar'); assert.deepEqual(Object.keys(es.example), ['en', 'es', 'tr']);
+assert.equal(autoDoc({ lang: 'en', en: 'x', tr: 'y' }, [], 't', 'n', ['en', 'es', 'tr']), null, 'missing es rejected');
+assert.match(autoWordPrompt(data.words, ['en', 'zh']), /Target languages: en, zh/);
+console.log('autoword langs OK');
