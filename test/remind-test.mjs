@@ -18,9 +18,9 @@ const words = [
 ];
 const due = dueWords(words, '2026-11-09');
 assert.deepEqual(due.map((w) => w.id).sort(), ['a', 'b', 'd', 'e', 'f']);
-assert.equal(reminderText(due), 'Günaydın! Bugün tekrar edilecek 5 kelimen var: nodue, طعن (ta\'n), ممرّ (memer)…');
-assert.equal(reminderText([words[0]]), 'Günaydın! Bugün tekrar edilecek 1 kelimen var: perennial');
-assert.equal(reminderText(due.slice(0, 3)), 'Günaydın! Bugün tekrar edilecek 3 kelimen var: nodue, طعن (ta\'n), perennial');
+assert.equal(reminderText(due), 'Good morning! 5 words to review today: nodue, طعن (ta\'n), ممرّ (memer)…');
+assert.equal(reminderText([words[0]]), 'Good morning! 1 word to review today: perennial');
+assert.equal(reminderText(due.slice(0, 3)), 'Good morning! 3 words to review today: nodue, طعن (ta\'n), perennial');
 assert.deepEqual(dueWords(null, '2026-11-09'), []);
 
 assert.deepEqual(parseJSON('{"a":1}'), { a: 1 });

@@ -33,13 +33,13 @@ page.on('pageerror', (e) => errors.push('pageerror: ' + e.message));
 page.on('console', (m) => { if (m.type() === 'error' && !/status of 401/.test(m.text())) errors.push('console: ' + m.text()); });   // the deliberate wrong-password request logs a 401
 
 await page.goto(BASE + '/', { waitUntil: 'networkidle' });
-await page.waitForFunction(() => document.querySelector('#count').textContent.startsWith('6 kelime'), null, { timeout: 10000 });
+await page.waitForFunction(() => document.querySelector('#count').textContent.startsWith('6 words'), null, { timeout: 10000 });
 assert.equal(await page.isVisible('#tokenCard'), true, 'token card shown on first run');
 await page.screenshot({ path: out + '/e2e-01-first-run.png' });
 
 // wrong password, then the right one
 await page.fill('#tokenInput', 'yanlis'); await page.click('#tokenForm button');
-await page.waitForFunction(() => /yanlış/i.test(document.querySelector('#tokenMsg').textContent), null, { timeout: 5000 });
+await page.waitForFunction(() => /wrong/i.test(document.querySelector('#tokenMsg').textContent), null, { timeout: 5000 });
 await page.fill('#tokenInput', TOKEN); await page.click('#tokenForm button');
 await page.waitForSelector('#tokenCard', { state: 'hidden', timeout: 5000 });
 assert.equal(await page.evaluate(() => localStorage.getItem('kd.token')), TOKEN);
@@ -54,7 +54,7 @@ assert.equal(await page.inputValue('#r-en'), 'serenity');
 assert.equal(await page.inputValue('#r-de'), 'die Gelassenheit');
 await page.screenshot({ path: out + '/e2e-02-translated.png' });
 await page.click('#saveBtn');
-await page.waitForFunction(() => document.querySelector('#count').textContent.startsWith('7 kelime'), null, { timeout: 5000 });
+await page.waitForFunction(() => document.querySelector('#count').textContent.startsWith('7 words'), null, { timeout: 5000 });
 const seen = await (await fetch('http://127.0.0.1:9797/__seen')).json();
 const last = seen[seen.length - 1]; assert.ok(last, 'mock saw the request'); assert.equal(last.model, 'claude-opus-5-5'); assert.equal(last.fallbacks, 'default'); assert.equal(last.effort, 'low');
 assert.match(last.betas, /server-side-fallback-2026-07-01/);
@@ -68,10 +68,10 @@ await page.waitForSelector('#rev', { timeout: 5000 });
 const startBtn = page.locator('#rev button.primary').first();
 await startBtn.click();
 await page.waitForTimeout(500);
-const reveal = page.locator('#rev button', { hasText: /Göster|Cevabı/i }).first();
+const reveal = page.locator('#rev button', { hasText: /show the answer/i }).first();
 if (await reveal.count()) await reveal.click();
 await page.waitForTimeout(300);
-await page.locator('#rev button', { hasText: /Bildim/ }).first().click();
+await page.locator('#rev button', { hasText: /Knew it/ }).first().click();
 await page.waitForTimeout(2500);
 s = await api('GET', '/api/sync');
 const graded = s.json.data.words.filter((w) => w.lastReview);
@@ -110,7 +110,7 @@ const ctx2 = await browser.newContext({ viewport: { width: 400, height: 800 }, l
 const p2 = await ctx2.newPage();
 await p2.addInitScript((t) => { localStorage.setItem('kd.token', t); }, TOKEN);
 await p2.goto(BASE + '/', { waitUntil: 'networkidle' });
-await p2.waitForFunction((n) => document.querySelector('#count').textContent.startsWith(n + ' kelime'), s.json.data.words.length, { timeout: 10000 });
+await p2.waitForFunction((n) => document.querySelector('#count').textContent.startsWith(n + ' words'), s.json.data.words.length, { timeout: 10000 });
 assert.equal(await p2.isVisible('#tokenCard'), false);
 await ctx2.close();
 
@@ -126,7 +126,7 @@ await browser.close();
 // ---- push plumbing on the server: fake subscription, dry run, scheduled handler
 const fake = { endpoint: 'https://127.0.0.1:1/push/fake', expirationTime: null, keys: { p256dh: 'BNcRdreALRFXTkOOUHK1EtK2wtaz5Ry4YfYCA_iQGxt6XCtW4-sZxWPZwQ8NCZAIl8yDsQNPvlb0kY5gcx2XXkE', auth: 'tBHItJI5svbpez7KI4CCXg' } };
 let r = await api('POST', '/api/subscribe', { subscription: fake, tz: 'Europe/Istanbul' }); assert.equal(r.json.subs, 1);
-r = await api('GET', '/api/remind'); assert.equal(r.json.subs, 1); assert.ok(r.json.results[0].due >= 1, 'seeded words are due'); assert.match(r.json.results[0].body, /^Günaydın! Bugün tekrar edilecek \d+ kelimen var: /);
+r = await api('GET', '/api/remind'); assert.equal(r.json.subs, 1); assert.ok(r.json.results[0].due >= 1, 'seeded words are due'); assert.match(r.json.results[0].body, /^Good morning! \d+ words to review today: /);
 console.log('dry reminder:', r.json.results[0].body);
 const sched = await fetch(BASE + '/__scheduled?cron=*/5+*+*+*+*'); assert.equal(sched.status, 200);
 await api('POST', '/api/tick?reset=1&at=' + encodeURIComponent(new Date().toISOString().slice(0, 10) + 'T18:00:00Z'));

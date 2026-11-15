@@ -1,5 +1,5 @@
 /* Kelime Defteri service worker: offline shell + push notifications. */
-const VERSION = 'kd-v14';
+const VERSION = 'kd-v15';
 const SHELL = ['/', '/manifest.webmanifest', '/icons/icon-192.png', '/icons/icon-512.png', '/icons/badge-96.png'];
 
 self.addEventListener('install', (e) => {
@@ -48,9 +48,9 @@ self.addEventListener('fetch', (e) => {
 self.addEventListener('push', (e) => {
   let data = {};
   try { data = e.data ? e.data.json() : {}; } catch (err) { data = { body: e.data ? e.data.text() : '' }; }
-  const title = data.title || 'Kelime Defteri';
+  const title = data.title || 'Word Notebook';
   const opts = {
-    body: data.body || 'Bugün tekrar zamanı.',
+    body: data.body || 'Time for today\'s review.',
     icon: '/icons/icon-192.png',
     badge: '/icons/badge-96.png',
     tag: data.tag || 'kd',

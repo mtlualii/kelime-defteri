@@ -39,12 +39,12 @@ function byUrgency(a, b) {
   return String(a.due || '').localeCompare(String(b.due || '')) || String(a.createdAt || '').localeCompare(String(b.createdAt || ''));
 }
 
-/** One-line Turkish reminder naming up to three words. */
+/** One-line English reminder naming up to three words. */
 export function reminderText(due) {
   const n = due.length;
   const names = due.slice().sort(byUrgency).map((w) => String(w.term || w.typed || '').trim()).filter(Boolean).slice(0, 3);
   const list = names.join(', ') + (n > names.length ? '…' : '');
   return n === 1
-    ? `Günaydın! Bugün tekrar edilecek 1 kelimen var: ${list}`
-    : `Günaydın! Bugün tekrar edilecek ${n} kelimen var: ${list}`;
+    ? `Good morning! 1 word to review today: ${list}`
+    : `Good morning! ${n} words to review today: ${list}`;
 }

@@ -47,7 +47,7 @@ await b.close(); if (errs.length) { console.log(errs); process.exit(1); } consol
   await q.click('.sethead h2'); assert.equal(await q.$eval('#langDD', (d) => d.open), false, 'outside tap closes the menu');
   await q.click('#langDD > summary'); await q.screenshot({ path: 'test/out/langs-dropdown.png' }); await q.click('.sethead h2');
   await q.screenshot({ path: 'test/out/langs-12.png' });
-  await q.click('#fillBtn'); await q.waitForFunction(() => /tamamlandı/.test(document.querySelector('#toast').textContent), null, { timeout: 15000 });
+  await q.click('#fillBtn'); await q.waitForFunction(() => /Filled in/.test(document.querySelector('#toast').textContent), null, { timeout: 15000 });
   const filled = await q.evaluate(() => JSON.parse(localStorage.getItem('kd.data')).words.filter((w) => w.es).length); console.log('words with es:', filled);
   assert.ok(filled >= 5);
   await q.goto('http://127.0.0.1:8787/', { waitUntil: 'networkidle' });

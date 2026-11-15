@@ -1,10 +1,10 @@
 <!doctype html>
-<html lang="tr">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Kelime Defteri</title>
-<meta name="description" content="Bilmediğin kelimeleri kaydet; İngilizce, Almanca ve Türkçe karşılıklarıyla aralıklı tekrar et.">
+<title>Word Notebook</title>
+<meta name="description" content="Save the words you don't know in any language and review them with spaced repetition.">
 <meta name="theme-color" content="#F6F3EE" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0E1117" media="(prefers-color-scheme: dark)">
 <meta name="mobile-web-app-capable" content="yes">
@@ -478,9 +478,9 @@ main .wrap { padding-bottom: calc(104px + env(safe-area-inset-bottom, 0px)); }
 <body>
 <header class="hdr">
   <div class="wrap">
-    <h1 class="brand"><img class="logo" src="/icons/icon-192.png" alt=""><span class="bt">Kelime Defteri<small>EN · DE · TR</small></span></h1>
-    <div class="hright"><div class="count"><span id="count">0 kelime</span><span id="streak" class="streak" hidden></span></div>
-      <a class="gear" href="#ayarlar" id="gearBtn" aria-label="Ayarlar"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></a></div>
+    <h1 class="brand"><img class="logo" src="/icons/icon-192.png" alt=""><span class="bt">Word Notebook<small>EN · DE · TR</small></span></h1>
+    <div class="hright"><div class="count"><span id="count">0 words</span><span id="streak" class="streak" hidden></span></div>
+      <a class="gear" href="#ayarlar" id="gearBtn" aria-label="Settings"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></a></div>
   </div>
 </header>
 
@@ -491,31 +491,31 @@ main .wrap { padding-bottom: calc(104px + env(safe-area-inset-bottom, 0px)); }
     <section class="view" id="view-ekle">
       <div class="stack">
         <section class="card stack" id="tokenCard" hidden>
-          <h2 class="title" style="font-size:20px">Erişim şifresi</h2>
-          <p class="hint">Çeviri, yedekleme ve sabah bildirimi için Cloudflare'de belirlediğin şifreyi (APP_TOKEN) bir kez gir. Bu cihazda saklanır; kelimeler şifre olmadan da bu cihaza kaydedilir.</p>
+          <h2 class="title" style="font-size:20px">Access password</h2>
+          <p class="hint">Enter the password you set in Cloudflare (APP_TOKEN) once to turn on translation, backup and the daily reminder. It is stored on this device; words are saved on this device even without it.</p>
           <form class="row" id="tokenForm" autocomplete="off">
-            <input type="password" id="tokenInput" class="grow" placeholder="Şifre" autocapitalize="off" autocorrect="off" spellcheck="false">
-            <button class="btn primary" type="submit">Bağlan</button>
+            <input type="password" id="tokenInput" class="grow" placeholder="Password" autocapitalize="off" autocorrect="off" spellcheck="false">
+            <button class="btn primary" type="submit">Connect</button>
           </form>
           <p class="hint" id="tokenMsg"></p>
         </section>
         <div class="notice nudge" id="pushNudge" hidden>
-          <span class="grow">Sabah hatırlatması için bildirimleri aç.</span>
-          <button class="btn small" type="button" id="nudgeBtn">Aç</button>
-          <button class="x" type="button" id="nudgeClose" aria-label="Kapat">×</button>
+          <span class="grow">Turn on notifications for your daily reminder.</span>
+          <button class="btn small" type="button" id="nudgeBtn">Turn on</button>
+          <button class="x" type="button" id="nudgeClose" aria-label="Close">×</button>
         </div>
 
         <form class="card stack" id="addForm" autocomplete="off">
           <div>
             <div class="row" style="justify-content:space-between;margin-bottom:6px">
-              <label class="lbl" for="term" id="termLbl" style="margin:0">Kelime veya ifade</label>
-              <button class="linkish" type="button" id="bulkToggle">Birden fazla kelime ekle</button>
+              <label class="lbl" for="term" id="termLbl" style="margin:0">Word or phrase</label>
+              <button class="linkish" type="button" id="bulkToggle">Add several words</button>
             </div>
-            <input class="big" type="text" id="term" placeholder="Bilmediğin kelimeyi yaz…" enterkeyhint="go" autocapitalize="off" autocorrect="off" spellcheck="false">
-            <textarea class="big" id="terms" placeholder="Her satıra bir kelime yaz (virgülle de ayırabilirsin). Tek seferde en fazla 20." hidden autocapitalize="off" spellcheck="false"></textarea>
+            <input class="big" type="text" id="term" placeholder="Type any word…" enterkeyhint="go" autocapitalize="off" autocorrect="off" spellcheck="false">
+            <textarea class="big" id="terms" placeholder="One word per line (commas work too). Up to 20 at a time." hidden autocapitalize="off" spellcheck="false"></textarea>
           </div>
-          <button class="btn primary block" type="submit" id="translateBtn">Çevir</button>
-          <p class="hint" id="formHint">Hangi dilde yazarsan yaz, dili kendisi anlar; karşılıkları ve bir örnek cümle otomatik dolar. Kaydetmeden önce düzeltebilirsin.</p>
+          <button class="btn primary block" type="submit" id="translateBtn">Translate</button>
+          <p class="hint" id="formHint">Type in any language; it detects the language and fills in the translations and an example sentence. You can edit everything before saving.</p>
         </form>
 
         <div id="transErr" class="notice err" hidden></div>
@@ -525,43 +525,43 @@ main .wrap { padding-bottom: calc(104px + env(safe-area-inset-bottom, 0px)); }
             <span class="chip" id="rLangChip">EN</span>
             <span class="pos" id="rLangName"></span>
             <span class="pos" id="rPos"></span>
-            <span class="pill" id="rDup" hidden>Zaten listende</span>
+            <span class="pill" id="rDup" hidden>Already in your list</span>
           </div>
           <div class="notice" id="rFix" hidden style="margin-bottom:12px"></div>
           <div class="alts" id="rAlts" hidden style="margin-bottom:12px"></div>
           <div class="stack">
-            <div class="trow" id="rSrcRow" hidden><span class="chip xx" id="rSrcChip">??</span><textarea class="fit one" rows="1" id="rSrc" placeholder="Kaynak dildeki hali"></textarea></div>
+            <div class="trow" id="rSrcRow" hidden><span class="chip xx" id="rSrcChip">??</span><textarea class="fit one" rows="1" id="rSrc" placeholder="In the original language"></textarea></div>
             <div class="stack" id="rRows" style="gap:12px"></div>
 
             <div>
-              <label class="lbl">Örnek cümle</label>
+              <label class="lbl">Example sentence</label>
               <div class="stack" id="rExRows" style="gap:8px"></div>
             </div>
             <div>
-              <label class="lbl" for="rNote">Not</label>
-              <textarea class="fit" rows="1" id="rNote" placeholder="Kullanım notu (isteğe bağlı)"></textarea>
+              <label class="lbl" for="rNote">Note</label>
+              <textarea class="fit" rows="1" id="rNote" placeholder="Usage note (optional)"></textarea>
             </div>
             <div class="btnrow">
-              <button class="btn ghost" type="button" id="cancelBtn">Vazgeç</button>
-              <button class="btn primary" type="button" id="saveBtn">Kaydet</button>
+              <button class="btn ghost" type="button" id="cancelBtn">Cancel</button>
+              <button class="btn primary" type="button" id="saveBtn">Save</button>
             </div>
           </div>
         </section>
 
         <section class="card" id="bulk" hidden>
           <div class="row" style="justify-content:space-between;margin-bottom:8px">
-            <h2 class="title" style="font-size:20px">Toplu ekleme</h2>
+            <h2 class="title" style="font-size:20px">Add several</h2>
             <span class="hint" id="bulkCount"></span>
           </div>
           <div id="bulkList"></div>
           <div class="btnrow" style="margin-top:12px">
-            <button class="btn ghost" type="button" id="bulkCancel">Vazgeç</button>
-            <button class="btn primary" type="button" id="bulkSave">Seçilenleri kaydet</button>
+            <button class="btn ghost" type="button" id="bulkCancel">Cancel</button>
+            <button class="btn primary" type="button" id="bulkSave">Save selected</button>
           </div>
         </section>
 
         <details class="fold" id="recentFold" open>
-          <summary><h2 class="section-title">Son eklenenler</h2></summary>
+          <summary><h2 class="section-title">Recently added</h2></summary>
           <div class="list" id="recent"></div>
         </details>
       </div>
@@ -577,28 +577,28 @@ main .wrap { padding-bottom: calc(104px + env(safe-area-inset-bottom, 0px)); }
       <div class="stack">
         <div class="stats four" id="listStats"></div>
         <div class="filters" id="filters">
-          <button type="button" data-f="all" aria-pressed="true">Hepsi</button>
-          <button type="button" data-f="en" aria-pressed="false">İngilizce</button>
-          <button type="button" data-f="de" aria-pressed="false">Almanca</button>
-          <button type="button" data-f="tr" aria-pressed="false">Türkçe</button>
-          <button type="button" data-f="other" aria-pressed="false">Diğer diller</button>
-          <button type="button" class="hardf" id="hardFilter" aria-pressed="false">Zorlandıklarım</button>
+          <button type="button" data-f="all" aria-pressed="true">All</button>
+          <button type="button" data-f="en" aria-pressed="false">English</button>
+          <button type="button" data-f="de" aria-pressed="false">German</button>
+          <button type="button" data-f="tr" aria-pressed="false">Turkish</button>
+          <button type="button" data-f="other" aria-pressed="false">Other languages</button>
+          <button type="button" class="hardf" id="hardFilter" aria-pressed="false">Hard ones</button>
         </div>
         <div class="toolbar">
-          <input type="search" id="q" placeholder="Kelime ara" autocapitalize="off" autocorrect="off" spellcheck="false">
-          <select id="sort" aria-label="Sıralama">
-            <option value="stage">Tekrar aşaması</option>
-            <option value="new">En yeni</option>
+          <input type="search" id="q" placeholder="Search words" autocapitalize="off" autocorrect="off" spellcheck="false">
+          <select id="sort" aria-label="Sort">
+            <option value="stage">Review stage</option>
+            <option value="new">Newest</option>
             <option value="az">A → Z</option>
-            <option value="due">Tekrar günü</option>
-            <option value="hard">En zor</option>
+            <option value="due">Due date</option>
+            <option value="hard">Hardest</option>
           </select>
         </div>
         <p class="hint" id="listCount"></p>
         <div class="list" id="all"></div>
         <div class="btnrow tight" id="exportRow" hidden>
-          <button class="btn small" type="button" id="csvBtn" hidden>CSV indir</button>
-          <button class="btn small" type="button" id="ankiBtn">Anki için kopyala</button>
+          <button class="btn small" type="button" id="csvBtn" hidden>Download CSV</button>
+          <button class="btn small" type="button" id="ankiBtn">Copy for Anki</button>
         </div>
         <textarea id="exportBox" rows="6" hidden readonly></textarea>
       </div>
@@ -607,44 +607,44 @@ main .wrap { padding-bottom: calc(104px + env(safe-area-inset-bottom, 0px)); }
     <!-- SETTINGS VIEW (opened from the gear at the top right) -->
     <section class="view" id="view-ayarlar" hidden>
       <div class="stack">
-        <div class="row sethead"><button class="btn small ghost" type="button" id="setBack" aria-label="Geri">‹ Geri</button><h2 class="title grow">Ayarlar</h2></div>
+        <div class="row sethead"><button class="btn small ghost" type="button" id="setBack" aria-label="Back">‹ Back</button><h2 class="title grow">Settings</h2></div>
         <section class="card stack prefs" id="settings">
                     <div class="srow">
-            <div class="grow"><b>Sabah bildirimi</b><p class="hint" id="pushHint">Her sabah seçtiğin saatte tekrar edilecek kelimeleri hatırlatır.</p><p class="hint" id="lastRemind"></p></div>
-            <button class="btn small" type="button" id="pushBtn">Bildirimleri aç</button>
+            <div class="grow"><b>Daily reminder</b><p class="hint" id="pushHint">Reminds you of the words due for review at the time you pick.</p><p class="hint" id="lastRemind"></p></div>
+            <button class="btn small" type="button" id="pushBtn">Turn on notifications</button>
           </div>
           <div class="srow">
-            <div class="grow"><b>Bildirim saati</b><p class="hint">Günün kelimesi de bu saatte eklenir.</p></div>
-            <input type="time" id="remindAt" value="08:35" step="300" aria-label="Bildirim saati">
+            <div class="grow"><b>Reminder time</b><p class="hint">The word of the day is added at this time too.</p></div>
+            <input type="time" id="remindAt" value="08:35" step="300" aria-label="Reminder time">
           </div>
-          <div class="notice" id="iosNotice" hidden><span>iPhone'da bildirim için: Safari'de Paylaş → Ana Ekrana Ekle, sonra uygulamayı ana ekrandan açıp şifreni girip "Bildirimleri aç"a bas.</span></div>
+          <div class="notice" id="iosNotice" hidden><span>For notifications on iPhone: in Safari tap Share → Add to Home Screen, open the app from the home screen, enter your password and tap "Turn on notifications".</span></div>
           <div class="stack" style="gap:8px">
-            <div><b>Çeviri dilleri</b><p class="hint">Seçtiğin dillerde çeviri ve örnek cümle gelir. Kapattığın dil görünmez ve tekrarda sorulmaz; kayıtlı çevirileri silinmez.</p></div>
-            <details class="dd" id="langDD"><summary><span id="langSum">İngilizce, Almanca, Türkçe</span></summary><div class="ddmenu" id="langToggles"></div></details>
-            <button class="btn small" type="button" id="fillBtn" hidden>Eksik çevirileri tamamla</button>
+            <div><b>Translation languages</b><p class="hint">Translations and example sentences come in the languages you pick. A language you turn off is hidden and not asked in reviews; its saved translations are kept.</p></div>
+            <details class="dd" id="langDD"><summary><span id="langSum">English, German, Turkish</span></summary><div class="ddmenu" id="langToggles"></div></details>
+            <button class="btn small" type="button" id="fillBtn" hidden>Fill in missing translations</button>
           </div>
           <div class="srow">
-            <div class="grow"><b>Günün kelimesi</b><p class="hint" id="autoHint">O gün hiç kelime eklemezsen, ertesi gün bildirim saatinde senin kelimelerinle ilgili yeni bir kelime eklenir.</p></div>
-            <button class="btn small on" type="button" id="autoBtn" aria-pressed="true">Açık</button>
+            <div class="grow"><b>Word of the day</b><p class="hint" id="autoHint">If you add no word on a day, a new word related to your words is added the next day at reminder time.</p></div>
+            <button class="btn small on" type="button" id="autoBtn" aria-pressed="true">On</button>
           </div>
           <div class="srow">
-            <div class="grow"><b>İlerlemeyi sıfırla</b><p class="hint">Bütün kelimeler yeni eklenmiş gibi olur; hepsi bugün tekrar sorulur. Kelimeler silinmez.</p></div>
-            <button class="btn small danger" type="button" id="resetBtn">Sıfırla</button>
+            <div class="grow"><b>Reset progress</b><p class="hint">Every word goes back to new and is asked again today. No words are deleted.</p></div>
+            <button class="btn small danger" type="button" id="resetBtn">Reset</button>
           </div>
           <div class="notice err confirmbox" id="resetAsk" hidden>
-            <span class="grow"><b>Emin misin?</b> Bütün kelimelerin tekrar geçmişi silinecek ve hepsi bugün yeniden sorulacak. Bu geri alınamaz.</span>
-            <div class="btnrow tight"><button class="btn small" type="button" id="resetNo">Vazgeç</button><button class="btn small bad" type="button" id="resetYes">Evet, sıfırla</button></div>
+            <span class="grow"><b>Are you sure?</b> The review history of every word will be erased and all of them will be asked again today. This can't be undone.</span>
+            <div class="btnrow tight"><button class="btn small" type="button" id="resetNo">Cancel</button><button class="btn small bad" type="button" id="resetYes">Yes, reset</button></div>
           </div>
           <details class="fold adv">
-            <summary><b>Gelişmiş</b></summary>
+            <summary><b>Advanced</b></summary>
             <div class="stack">
           <div class="srow">
-            <div class="grow"><b>Yedek</b><p class="hint" id="syncHint">Kelimeler kendiliğinden yedeklenir; telefon değişirse geri gelir.</p></div>
-            <button class="btn small" type="button" id="syncBtn">Şimdi yedekle</button>
+            <div class="grow"><b>Backup</b><p class="hint" id="syncHint">Your words are backed up automatically, so they come back on a new phone.</p></div>
+            <button class="btn small" type="button" id="syncBtn">Back up now</button>
           </div>
           <div class="srow">
-            <div class="grow"><b>Erişim şifresi</b><p class="hint" id="tokenHint">—</p></div>
-            <button class="btn small" type="button" id="tokenBtn">Değiştir</button>
+            <div class="grow"><b>Access password</b><p class="hint" id="tokenHint">—</p></div>
+            <button class="btn small" type="button" id="tokenBtn">Change</button>
           </div>
             </div>
           </details>
@@ -656,17 +656,17 @@ main .wrap { padding-bottom: calc(104px + env(safe-area-inset-bottom, 0px)); }
   </div>
 </main>
 
-<nav class="tabbar" aria-label="Sekmeler">
+<nav class="tabbar" aria-label="Tabs">
   <div class="wrap">
     <button class="tab" type="button" data-view="ekle" aria-current="page">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Ekle
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Add
     </button>
     <button class="tab" type="button" data-view="tekrar">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 0 1 13.7-5.7L20 8M20 4v4h-4M20 12a8 8 0 0 1-13.7 5.7L4 16M4 20v-4h4"/></svg>Tekrar
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 0 1 13.7-5.7L20 8M20 4v4h-4M20 12a8 8 0 0 1-13.7 5.7L4 16M4 20v-4h4"/></svg>Review
       <span class="badge" id="dueBadge" hidden>0</span>
     </button>
     <button class="tab" type="button" data-view="liste">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10"/></svg>Liste
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10"/></svg>List
     </button>
   </div>
 </nav>
@@ -679,7 +679,7 @@ main .wrap { padding-bottom: calc(104px + env(safe-area-inset-bottom, 0px)); }
   const $ = (s) => document.querySelector(s);
   // Translation languages: the 10 most spoken languages plus German and Turkish. The phone shows the ones picked in Settings.
   const ALL_LANGS = ['en', 'zh', 'hi', 'es', 'ar', 'fr', 'bn', 'pt', 'ru', 'id', 'de', 'tr'];
-  const LANG_NAME = { en: 'İngilizce', zh: 'Çince', hi: 'Hintçe', es: 'İspanyolca', ar: 'Arapça', fr: 'Fransızca', bn: 'Bengalce', pt: 'Portekizce', ru: 'Rusça', id: 'Endonezce', de: 'Almanca', tr: 'Türkçe', fa: 'Farsça' };
+  const LANG_NAME = { en: 'English', zh: 'Chinese', hi: 'Hindi', es: 'Spanish', ar: 'Arabic', fr: 'French', bn: 'Bengali', pt: 'Portuguese', ru: 'Russian', id: 'Indonesian', de: 'German', tr: 'Turkish', fa: 'Persian', it: 'Italian', nl: 'Dutch', ja: 'Japanese', ko: 'Korean' };
   const LANG_EN = { en: 'English', zh: 'Mandarin Chinese (simplified characters, then pinyin in parentheses)', hi: 'Hindi (Devanagari, then Latin transliteration in parentheses)', es: 'Spanish', ar: 'Arabic (Arabic script, then Latin transliteration in parentheses)', fr: 'French', bn: 'Bengali (Bengali script, then Latin transliteration in parentheses)', pt: 'Portuguese', ru: 'Russian (Cyrillic, then Latin transliteration in parentheses)', id: 'Indonesian', de: 'German', tr: 'Turkish' };
   function loadLangs() {
     let v = null; try { v = JSON.parse(localStorage.getItem('kd.langs') || 'null'); } catch (e) {}
@@ -688,9 +688,9 @@ main .wrap { padding-bottom: calc(104px + env(safe-area-inset-bottom, 0px)); }
   }
   let LANGS = loadLangs();                                   // the picked translation languages, in catalogue order
   const HOME = () => LANGS.includes('tr') ? 'tr' : LANGS[0];   // the language meanings are asked in
-  const POS_TR = { noun: 'isim', verb: 'fiil', adjective: 'sıfat', adverb: 'zarf', phrase: 'ifade', other: '' };
+  const POS_TR = { noun: 'noun', verb: 'verb', adjective: 'adjective', adverb: 'adverb', phrase: 'phrase', other: '' };
   const TTS_LANG = { en: 'en-US', de: 'de-DE', tr: 'tr-TR', ar: 'ar-SA', fa: 'fa-IR', fr: 'fr-FR', es: 'es-ES', it: 'it-IT', ru: 'ru-RU', nl: 'nl-NL', pt: 'pt-BR', zh: 'zh-CN', hi: 'hi-IN', bn: 'bn-IN', id: 'id-ID' };
-  // Spaced repetition ladder (Leitner-style): days until the next review after each consecutive "Bildim"
+  // Spaced repetition ladder (Leitner-style): days until the next review after each consecutive "Knew it"
   const LADDER = [1, 3, 7, 14, 30, 60, 120];
   const BULK_MAX = 20;
   const SPK_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4z"/><path d="M16 9a4 4 0 0 1 0 6"/><path d="M18.5 6.5a7.5 7.5 0 0 1 0 11"/></svg>';
@@ -731,11 +731,12 @@ main .wrap { padding-bottom: calc(104px + env(safe-area-inset-bottom, 0px)); }
   const isTarget = (l) => LANGS.includes(l);
   const chipCls = (l) => 'chip ' + (ALL_LANGS.includes(l) ? l : 'xx');
   const chipTxt = (l) => String(l || '??').toUpperCase().slice(0, 3);
+  const plural = (n, one, many) => n + ' ' + (n === 1 ? one : many);
   const pad = (n) => String(n).padStart(2, '0');
   const localISO = (d) => d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
   const todayISO = () => localISO(new Date());
   const addDays = (iso, n) => { const d = new Date(iso + 'T12:00:00'); d.setDate(d.getDate() + n); return localISO(d); };
-  const fmtDate = (iso) => { try { return new Date(iso.length === 10 ? iso + 'T12:00:00' : iso).toLocaleDateString('tr-TR', { day: 'numeric', month: 'short' }); } catch (e) { return ''; } };
+  const fmtDate = (iso) => { try { return new Date(iso.length === 10 ? iso + 'T12:00:00' : iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }); } catch (e) { return ''; } };
   const shuffle = (a) => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
   // "ممرّ (memer)" -> native part for speech, latin part for typing
   const nativePart = (t) => { const m = String(t || '').match(/^(.*?)\s*\(([^)]*)\)\s*$/); return m ? m[1].trim() : String(t || ''); };
@@ -759,7 +760,7 @@ main .wrap { padding-bottom: calc(104px + env(safe-area-inset-bottom, 0px)); }
     const box = $('#langToggles');
     if (box) box.innerHTML = ALL_LANGS.map((l) => '<button type="button" role="menuitemcheckbox" data-l="' + l + '" aria-checked="' + LANGS.includes(l) + '"><span class="ck"></span><span class="' + chipCls(l) + '">' + l.toUpperCase() + '</span>' + LANG_NAME[l] + '</button>').join('');
     const sum = $('#langSum'); if (sum) sum.textContent = LANGS.map((l) => LANG_NAME[l]).join(', ');
-    const fb = $('#fillBtn'); if (fb) { const n = missingCount(); fb.hidden = !n || !state.sample || state.sampleOff; fb.textContent = 'Eksik çevirileri tamamla (' + n + ' kelime)'; }
+    const fb = $('#fillBtn'); if (fb) { const n = missingCount(); fb.hidden = !n || !state.sample || state.sampleOff; fb.textContent = 'Fill in missing translations (' + n + (n === 1 ? ' word)' : ' words)'); }
   }
 
   // ---------- speech ----------
@@ -773,7 +774,7 @@ main .wrap { padding-bottom: calc(104px + env(safe-area-inset-bottom, 0px)); }
       window.speechSynthesis.speak(u);
     } catch (e) {}
   }
-  const spkHTML = (text, lang) => canSpeak && text ? '<button class="spk" type="button" data-say="' + esc(text) + '" data-lang="' + esc(lang) + '" aria-label="Seslendir">' + SPK_SVG + '</button>' : '';
+  const spkHTML = (text, lang) => canSpeak && text ? '<button class="spk" type="button" data-say="' + esc(text) + '" data-lang="' + esc(lang) + '" aria-label="Read aloud">' + SPK_SVG + '</button>' : '';
   document.addEventListener('click', (e) => {
     const b = e.target.closest('.spk'); if (!b) return;
     e.stopPropagation(); e.preventDefault();
@@ -813,7 +814,7 @@ main .wrap { padding-bottom: calc(104px + env(safe-area-inset-bottom, 0px)); }
   }
   function renderStreak() {
     const n = streakDays(); const el = $('#streak');
-    el.textContent = n ? n + ' gün seri' : ''; el.hidden = !n;
+    el.textContent = n ? n + '-day streak' : ''; el.hidden = !n;
   }
 
   // ---------- routing ----------
@@ -839,14 +840,14 @@ main .wrap { padding-bottom: calc(104px + env(safe-area-inset-bottom, 0px)); }
   $('#bulkToggle').addEventListener('click', () => {
     state.bulkMode = !state.bulkMode;
     $('#term').hidden = state.bulkMode; $('#terms').hidden = !state.bulkMode;
-    $('#termLbl').textContent = state.bulkMode ? 'Kelimeler' : 'Kelime veya ifade';
-    $('#bulkToggle').textContent = state.bulkMode ? 'Tek kelime ekle' : 'Birden fazla kelime ekle';
-    $('#translateBtn').textContent = state.bulkMode ? 'Hepsini çevir' : 'Çevir';
+    $('#termLbl').textContent = state.bulkMode ? 'Words' : 'Word or phrase';
+    $('#bulkToggle').textContent = state.bulkMode ? 'Add one word' : 'Add several words';
+    $('#translateBtn').textContent = state.bulkMode ? 'Translate all' : 'Translate';
     (state.bulkMode ? $('#terms') : $('#term')).focus();
   });
 
   // ---------- translate ----------
-  const SRC_RULES = 'It can be ANY language, not only English, German or Turkish: Arabic, Persian, French, Spanish, Italian, Russian or another. Arabic or Persian words are often written in Latin letters with Turkish spelling (e.g. "memer" = Arabic ممرّ, "kitab" = Arabic كتاب). FIRST check whether the input is a real word in some language exactly as written; only if it is a word in no language at all treat it as a typo of a nearby word. Never turn a real word of one language into a different word of another language.';
+  const SRC_RULES = 'It can be ANY language, not only English, German or Turkish: Arabic, Persian, French, Spanish, Italian, Russian or another. Arabic or Persian words are often written in Latin letters with Turkish or English spelling (e.g. "memer" = Arabic ممرّ, "kitab" = Arabic كتاب). FIRST check whether the input is a real word in some language exactly as written; only if it is a word in no language at all treat it as a typo of a nearby word. Never turn a real word of one language into a different word of another language.';
   function langFields() {
     return LANGS.map((l) => ' "' + l + '": "' + LANG_EN[l].split(' (')[0] + ' equivalent in dictionary form' + (l === 'de' ? '; for a noun include its article, e.g. der Tisch' : '') + (LANG_EN[l].includes('(') ? '; ' + LANG_EN[l].split(' (')[1].replace(/\)$/, '') : '') + '",').join('\n');
   }
@@ -855,15 +856,15 @@ main .wrap { padding-bottom: calc(104px + env(safe-area-inset-bottom, 0px)); }
   }
   function FIELDS_() { return [
     '"lang": "two-letter ISO 639-1 code of the source language, e.g. en, de, tr, ar, fa, fr",',
-    ' "langName": "Turkish name of the source language, e.g. Arapça",',
+    ' "langName": "English name of the source language, e.g. Arabic",',
     ' "source": "the input in its own language in dictionary form. For a language with another script (Arabic, Persian, Russian...) give the native script followed by the Latin spelling in parentheses, e.g. ممرّ (memer). For German nouns include the article.",',
     langFields(),
     LANGS.includes('de') ? ' "plural": "for a German noun its plural with article, e.g. die Tische; otherwise null",' : ' "plural": null,',
     ' "pos": "noun" | "verb" | "adjective" | "adverb" | "phrase" | "other",',
-    ' "note": "one short note in Turkish (at most 12 words) about usage, register or a common confusion; or null",',
+    ' "note": "one short note in English (at most 12 words) about usage, register or a common confusion; or null",',
     exampleField(),
   ].join('\n'); }
-  const INTRO = 'You are a precise multilingual dictionary for a Turkish-speaking language learner.';
+  const INTRO = 'You are a precise multilingual dictionary for a language learner. Write notes and explanations in English.';
   const RULES_ = () => 'Target languages: ' + LANGS.join(', ') + '. Rules: every target language field must always be filled, whatever the source language (also the source language itself, in dictionary form). If the input has several meanings, use the most common everyday one. Use natural, modern wording.';
 
   function sourceLine(lang, pinned) {
@@ -876,7 +877,7 @@ main .wrap { padding-bottom: calc(104px + env(safe-area-inset-bottom, 0px)); }
   function prompt(term, lang, pinned) {
     return [INTRO, 'Input word or phrase: "' + term.replace(/"/g, '\\"') + '"', 'Source language: ' + sourceLine(lang, pinned), '',
       'Reply with ONLY one JSON object and no other text, with exactly these keys:', '{' + FIELDS_() + ',',
-      ' "alternatives": "up to 2 OTHER plausible readings of the input, if any, as [{\\"lang\\": \\"en\\", \\"langName\\": \\"İngilizce\\", \\"form\\": \\"member\\", \\"gloss\\": \\"üye\\"}] where gloss is the Turkish meaning; or []"}',
+      ' "alternatives": "up to 2 OTHER plausible readings of the input, if any, as [{\\"lang\\": \\"en\\", \\"langName\\": \\"English\\", \\"form\\": \\"member\\", \\"gloss\\": \\"a person in a group\\"}] where gloss is a short English meaning; or []"}',
       '', RULES_() + ' If the input has several meanings, list the next one in alternatives.'].join('\n');
   }
   function bulkPrompt(terms, lang) {
@@ -893,19 +894,19 @@ main .wrap { padding-bottom: calc(104px + env(safe-area-inset-bottom, 0px)); }
   function sampleCopy(code) {
     switch (code) {
       case 'not_granted': case 'sampling_disabled': case 'not_declared': case 'capability_disabled': case 'capability_removed':
-        return 'Otomatik çeviri bu görünümde kapalı. Alanları elle doldurabilirsin.';
-      case 'rate_limited': return 'Çok sık istek gitti. Biraz bekleyip tekrar dene.';
-      case 'no_token': return 'Çeviri için erişim şifresini gir. Şimdilik alanları elle doldurabilirsin.';
-      case 'unauthorized': return 'Erişim şifresi yanlış; Ayarlar\'dan düzelt. Alanları elle doldurabilirsin.';
-      case 'setup': return 'Sunucuda APP_TOKEN ayarlanmamış (Cloudflare → Settings → Variables and Secrets).';
-      case 'no_api_key': return 'Çeviri anahtarı (ANTHROPIC_API_KEY) Cloudflare\'de ayarlanmamış. Alanları elle doldurabilirsin.';
-      case 'bad_api_key': return 'Anthropic API anahtarı geçersiz; Cloudflare\'de düzelt.';
-      case 'upstream': return 'Çeviri servisine ulaşılamadı. Biraz sonra tekrar dene.';
-      case 'network': return 'İnternet yok gibi. Bağlantıyı kontrol et.';
-      case 'invalid_json': case 'empty_completion': return 'Çeviri okunamadı. Bir daha dene.';
-      case 'refused': return 'Bu girdi çevrilemedi. Başka bir şekilde yazmayı dene.';
+        return 'Automatic translation is off here. You can fill in the fields yourself.';
+      case 'rate_limited': return 'Too many requests. Wait a moment and try again.';
+      case 'no_token': return 'Enter the access password to translate. For now you can fill in the fields yourself.';
+      case 'unauthorized': return 'Wrong access password; fix it in Settings. You can fill in the fields yourself.';
+      case 'setup': return 'APP_TOKEN is not set on the server (Cloudflare → Settings → Variables and Secrets).';
+      case 'no_api_key': return 'The translation key (ANTHROPIC_API_KEY) is not set in Cloudflare. You can fill in the fields yourself.';
+      case 'bad_api_key': return 'The Anthropic API key is invalid; fix it in Cloudflare.';
+      case 'upstream': return 'Couldn\'t reach the translation service. Try again in a bit.';
+      case 'network': return 'You seem to be offline. Check your connection.';
+      case 'invalid_json': case 'empty_completion': return 'Couldn\'t read the translation. Try again.';
+      case 'refused': return 'This couldn\'t be translated. Try writing it another way.';
       case 'cancelled': return '';
-      default: return 'Bağlantı sorunu oldu. Tekrar dene.';
+      default: return 'Connection problem. Try again.';
     }
   }
   const HIDE_CODES = new Set(['not_granted', 'sampling_disabled', 'not_declared', 'capability_disabled', 'capability_removed']);
@@ -915,7 +916,7 @@ main .wrap { padding-bottom: calc(104px + env(safe-area-inset-bottom, 0px)); }
     state.busy = on;
     const b = $('#translateBtn');
     b.disabled = on;
-    b.innerHTML = on ? '<span class="spin" aria-hidden="true"></span>' + (label || 'Çevriliyor…') : (state.bulkMode ? 'Hepsini çevir' : 'Çevir');
+    b.innerHTML = on ? '<span class="spin" aria-hidden="true"></span>' + (label || 'Translating…') : (state.bulkMode ? 'Translate all' : 'Translate');
   }
   function showErr(msg) { $('#transErr').textContent = msg; $('#transErr').hidden = !msg; }
 
@@ -955,7 +956,7 @@ main .wrap { padding-bottom: calc(104px + env(safe-area-inset-bottom, 0px)); }
     showResult({ typed: term, lang, langName: LANG_NAME[lang] || '', source: isTarget(lang) ? '' : term,
       ...Object.fromEntries(LANGS.map((l) => [l, lang === l ? term : ''])),
       plural: '', pos: 'other', note: '', example: Object.fromEntries(LANGS.map((l) => [l, ''])), alternatives: [] });
-    $('#formHint').textContent = 'Otomatik çeviri şu an yok; karşılıkları kendin yazabilirsin.';
+    $('#formHint').textContent = 'Automatic translation isn\'t available right now; you can type the translations yourself.';
   }
 
   function guessLang(t) {
@@ -1000,9 +1001,9 @@ main .wrap { padding-bottom: calc(104px + env(safe-area-inset-bottom, 0px)); }
     $('#rSrc').value = d.source || d.typed;
 
     const showPl = d.pos === 'noun' || d.plural || (d.lang === 'de' && d.pos === 'other');
-    $('#rRows').innerHTML = LANGS.map((l) => '<div class="trow"><span class="chip ' + l + '">' + l.toUpperCase() + '</span><textarea class="fit one" rows="1" id="r-' + l + '" placeholder="' + LANG_NAME[l] + (l === 'de' ? ' (isimse artikeliyle)' : '') + '">' + esc(d[l] || '') + '</textarea></div>' +
-      (l === 'de' && showPl ? '<div class="trow"><span class="chip de" style="opacity:.55">PL</span><textarea class="fit one" rows="1" id="rPlural" placeholder="Çoğul, örn. die Tische">' + esc(d.plural || '') + '</textarea></div>' : '')).join('');
-    $('#rExRows').innerHTML = LANGS.map((l) => '<div class="ex"><span class="chip ' + l + '">' + l.toUpperCase() + '</span><textarea class="fit" id="rEx-' + l + '" rows="2" placeholder="' + LANG_NAME[l] + ' örnek">' + esc((d.example || {})[l] || '') + '</textarea>' + (canSpeak ? '<button class="spk" type="button" data-from="#rEx-' + l + '" data-lang="' + l + '" aria-label="Seslendir">' + SPK_SVG + '</button>' : '') + '</div>').join('');
+    $('#rRows').innerHTML = LANGS.map((l) => '<div class="trow"><span class="chip ' + l + '">' + l.toUpperCase() + '</span><textarea class="fit one" rows="1" id="r-' + l + '" placeholder="' + LANG_NAME[l] + (l === 'de' ? ' (with article for nouns)' : '') + '">' + esc(d[l] || '') + '</textarea></div>' +
+      (l === 'de' && showPl ? '<div class="trow"><span class="chip de" style="opacity:.55">PL</span><textarea class="fit one" rows="1" id="rPlural" placeholder="Plural, e.g. die Tische">' + esc(d.plural || '') + '</textarea></div>' : '')).join('');
+    $('#rExRows').innerHTML = LANGS.map((l) => '<div class="ex"><span class="chip ' + l + '">' + l.toUpperCase() + '</span><textarea class="fit" id="rEx-' + l + '" rows="2" placeholder="' + LANG_NAME[l] + ' example">' + esc((d.example || {})[l] || '') + '</textarea>' + (canSpeak ? '<button class="spk" type="button" data-from="#rEx-' + l + '" data-lang="' + l + '" aria-label="Read aloud">' + SPK_SVG + '</button>' : '') + '</div>').join('');
     requestAnimationFrame(() => fitAll($('#result')));
     $('#rNote').value = d.note;
 
@@ -1012,14 +1013,14 @@ main .wrap { padding-bottom: calc(104px + env(safe-area-inset-bottom, 0px)); }
     // say so when the typed form was changed (typo correction), so nothing happens silently
     const src = target ? (d[d.lang] || '') : (d.source || '');
     const changed = target ? (src && norm(src) !== norm(d.typed)) : (src && !norm(src).includes(norm(d.typed)) && norm(d.typed) !== norm(src));
-    $('#rFix').textContent = changed ? '“' + d.typed + '” yazdın, “' + src + '” olarak anladım. Yanlışsa aşağıdaki alanı düzelt veya başka bir okuma seç.' : '';
+    $('#rFix').textContent = changed ? 'You typed “' + d.typed + '”, I read it as “' + src + '”. If that\'s wrong, fix the field below or pick another reading.' : '';
     $('#rFix').hidden = !changed;
 
     // alternative readings of the input
     const alts = $('#rAlts');
     alts.innerHTML = '';
     if (d.alternatives && d.alternatives.length) {
-      const lbl = document.createElement('span'); lbl.textContent = 'Bunu mu demek istedin?'; alts.appendChild(lbl);
+      const lbl = document.createElement('span'); lbl.textContent = 'Did you mean?'; alts.appendChild(lbl);
       d.alternatives.forEach((a) => {
         const b = document.createElement('button'); b.type = 'button';
         b.innerHTML = (a.langName ? esc(a.langName) + ' ' : '') + '<b>' + esc(a.form) + '</b>' + (a.gloss ? ' · ' + esc(a.gloss) : '');
@@ -1058,8 +1059,8 @@ main .wrap { padding-bottom: calc(104px + env(safe-area-inset-bottom, 0px)); }
     else { state.local.unshift(Object.assign({ id: 'local-' + Date.now() + Math.random().toString(36).slice(2, 6), _local: true }, doc)); renderAll(); }
   }
   function saveErrCopy(code) {
-    return code === 'quota_exceeded' ? 'Kayıt alanı doldu; birkaç kelime silmen gerekiyor.'
-      : code === 'invalid_argument' ? 'Bu görünümde kayıt yetkin yok.' : 'Kaydedilemedi. Tekrar dene.';
+    return code === 'quota_exceeded' ? 'Storage is full; delete a few words first.'
+      : code === 'invalid_argument' ? 'You can\'t save in this view.' : 'Couldn\'t save. Try again.';
   }
 
   $('#saveBtn').addEventListener('click', async () => {
@@ -1075,7 +1076,7 @@ main .wrap { padding-bottom: calc(104px + env(safe-area-inset-bottom, 0px)); }
     try {
       await persistNew(doc);
       bumpDay({ added: 1 });
-      toast('Kaydedildi: ' + doc.term);
+      toast('Saved: ' + doc.term);
       $('#result').hidden = true; state.draft = null;
       $('#term').value = ''; $('#term').focus();
     } catch (err) { showErr(saveErrCopy(err && err.code)); }
@@ -1091,7 +1092,7 @@ main .wrap { padding-bottom: calc(104px + env(safe-area-inset-bottom, 0px)); }
       entries = terms.map((t) => { let lang = state.lang === 'auto' ? guessLang(t) : state.lang; if (lang === 'other') lang = 'xx';
         return Object.assign({ typed: t, lang, langName: LANG_NAME[lang] || '', source: isTarget(lang) ? '' : t, plural: '', pos: 'other', note: '', example: Object.fromEntries(LANGS.map((l) => [l, ''])) }, Object.fromEntries(LANGS.map((l) => [l, lang === l ? t : '']))); });
     } else {
-      setBusy(true, terms.length + ' kelime çevriliyor…');
+      setBusy(true, 'Translating ' + terms.length + ' words…');
       try {
         const arr = await state.sample.json(bulkPrompt(terms, state.lang), { modelTier: 'quick' });
         if (!Array.isArray(arr)) throw { code: 'invalid_json' };
@@ -1116,19 +1117,19 @@ main .wrap { padding-bottom: calc(104px + env(safe-area-inset-bottom, 0px)); }
     $('#result').hidden = true;
     $('#bulkList').innerHTML = items.map((it, i) => {
       const d = it.entry;
-      if (!d) return '<div class="bitem"><div class="bhead"><input type="checkbox" disabled><span class="term">' + esc(it.typed) + '</span><span class="pill bad">çevrilemedi</span></div></div>';
+      if (!d) return '<div class="bitem"><div class="bhead"><input type="checkbox" disabled><span class="term">' + esc(it.typed) + '</span><span class="pill bad">not translated</span></div></div>';
       const dup = findDup(d.lang, isTarget(d.lang) ? d[d.lang] : (d.source || d.typed));
       const srcRow = isTarget(d.lang) ? '' : '<div class="trow"><span class="' + chipCls(d.lang) + '">' + esc(chipTxt(d.lang)) + '</span><input type="text" data-k="src" value="' + esc(d.source || d.typed) + '"></div>';
-      return '<div class="bitem" data-i="' + i + '"><div class="bhead"><input type="checkbox" data-k="on"' + (it.on ? ' checked' : '') + ' aria-label="Bu kelimeyi ekle"><span class="term">' + esc(isTarget(d.lang) ? d[d.lang] || d.typed : d.source || d.typed) + '</span>' +
-        '<span class="hint">' + esc(d.langName || '') + (POS_TR[d.pos] ? ' · ' + POS_TR[d.pos] : '') + '</span>' + (dup ? '<span class="pill">zaten var</span>' : '') + '</div>' +
+      return '<div class="bitem" data-i="' + i + '"><div class="bhead"><input type="checkbox" data-k="on"' + (it.on ? ' checked' : '') + ' aria-label="Add this word"><span class="term">' + esc(isTarget(d.lang) ? d[d.lang] || d.typed : d.source || d.typed) + '</span>' +
+        '<span class="hint">' + esc(d.langName || '') + (POS_TR[d.pos] ? ' · ' + POS_TR[d.pos] : '') + '</span>' + (dup ? '<span class="pill">already saved</span>' : '') + '</div>' +
         srcRow +
         LANGS.map((l) => '<div class="trow" data-lg="' + l + '"><span class="chip ' + l + '">' + l.toUpperCase() + '</span><input type="text" data-k="' + l + '" value="' + esc(d[l]) + '" placeholder="' + LANG_NAME[l] + '"></div>').join('') +
         (d.plural ? '<div class="trow"><span class="chip de" style="opacity:.55">PL</span><input type="text" data-k="plural" value="' + esc(d.plural) + '"></div>' : '') +
         '</div>';
     }).join('');
     const n = items.filter((it) => it.on && it.entry).length;
-    $('#bulkCount').textContent = n + ' / ' + items.length + ' seçili';
-    $('#bulkSave').textContent = 'Seçilenleri kaydet (' + n + ')';
+    $('#bulkCount').textContent = n + ' / ' + items.length + ' selected';
+    $('#bulkSave').textContent = 'Save selected (' + n + ')';
     $('#bulkSave').disabled = !n;
     $('#bulk').hidden = false;
     $('#bulk').scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -1137,8 +1138,8 @@ main .wrap { padding-bottom: calc(104px + env(safe-area-inset-bottom, 0px)); }
     const box = e.target.closest('input[data-k="on"]'); if (!box) return;
     const i = Number(box.closest('.bitem').dataset.i); state.bulk[i].on = box.checked;
     const n = state.bulk.filter((it) => it.on && it.entry).length;
-    $('#bulkCount').textContent = n + ' / ' + state.bulk.length + ' seçili';
-    $('#bulkSave').textContent = 'Seçilenleri kaydet (' + n + ')'; $('#bulkSave').disabled = !n;
+    $('#bulkCount').textContent = n + ' / ' + state.bulk.length + ' selected';
+    $('#bulkSave').textContent = 'Save selected (' + n + ')'; $('#bulkSave').disabled = !n;
   });
   $('#bulkCancel').addEventListener('click', () => { state.bulk = null; $('#bulk').hidden = true; });
   $('#bulkSave').addEventListener('click', async () => {
@@ -1154,11 +1155,11 @@ main .wrap { padding-bottom: calc(104px + env(safe-area-inset-bottom, 0px)); }
       LANGS.forEach((l) => { vals[l] = get(l) || d[l]; });
       if (isTarget(d.lang) && !vals[d.lang]) vals[d.lang] = d.typed;
       const source = isTarget(d.lang) ? '' : (get('src') || d.source || d.typed);
-      try { await persistNew(buildDoc(d, vals, source)); saved++; btn.textContent = 'Kaydediliyor… ' + saved; }
+      try { await persistNew(buildDoc(d, vals, source)); saved++; btn.textContent = 'Saving… ' + saved; }
       catch (err) { failed++; }
     }
     if (saved) bumpDay({ added: saved });
-    toast(saved + ' kelime kaydedildi' + (failed ? ', ' + failed + ' tanesi kaydedilemedi' : ''));
+    toast(saved + (saved === 1 ? ' word saved' : ' words saved') + (failed ? ', ' + failed + ' couldn\'t be saved' : ''));
     state.bulk = null; $('#bulk').hidden = true; $('#terms').value = ''; btn.disabled = false;
   });
 
@@ -1224,7 +1225,7 @@ main .wrap { padding-bottom: calc(104px + env(safe-area-inset-bottom, 0px)); }
       'Saved meanings: ' + LANGS.filter((l) => w[l]).map((l) => LANG_EN[l].split(' (')[0] + ' = "' + w[l] + '"').join('; ') + '.\n' +
       'Judge each answer below. Accept it if it means the same thing in that language: synonyms, a close near-synonym, missing or wrong articles, missing special characters (ş ı ğ ü ö ç ä ß), small typos and another correct form all count as correct. Reject a different meaning, the wrong language, or an empty answer.\n' +
       rows.map((r) => '- ' + r.lang + ' (' + (LANG_EN[r.lang] || r.lang).split(' (')[0] + '): "' + r.typed + '"').join('\n') + '\n' +
-      'Reply with JSON only: {"<lang code>": {"ok": true|false, "note": "<at most 8 words in Turkish, only when it helps, else empty>"}} with one key per answer above.';
+      'Reply with JSON only: {"<lang code>": {"ok": true|false, "note": "<at most 8 words in English, only when it helps, else empty>"}} with one key per answer above.';
   }
   async function checkWritten(id) {
     const w = wordById(id); if (!w) return;
@@ -1236,11 +1237,11 @@ main .wrap { padding-bottom: calc(104px + env(safe-area-inset-bottom, 0px)); }
     const ask = rows.filter((r) => r.typed && !r.ok);
     if (ask.length && state.sample && !state.sampleOff) {
       rev.checking = true;
-      const wb = $('#writeBox'); if (wb) { wb.querySelectorAll('input, button').forEach((x) => { x.disabled = true; }); const sb = wb.querySelector('button[type=submit]'); if (sb) sb.textContent = 'Kontrol ediliyor…'; }
+      const wb = $('#writeBox'); if (wb) { wb.querySelectorAll('input, button').forEach((x) => { x.disabled = true; }); const sb = wb.querySelector('button[type=submit]'); if (sb) sb.textContent = 'Checking…'; }
       try {
         const res = await state.sample.json(checkPrompt(w, ask), { modelTier: 'quick', cache: false });
         ask.forEach((r) => { const v = res && res[r.lang]; if (v && v.ok === true) r.ok = true; if (v && typeof v.note === 'string') r.note = v.note.trim(); });
-      } catch (e) { rev.fallbackNote = 'Anlam kontrolü yapılamadı, harf harf karşılaştırdım.'; }
+      } catch (e) { rev.fallbackNote = 'Couldn\'t check the meanings, so I compared letter by letter.'; }
       rev.checking = false;
       if (!rev.active || rev.queue[rev.idx] !== id) return;   // moved on meanwhile
     }
@@ -1287,7 +1288,7 @@ main .wrap { padding-bottom: calc(104px + env(safe-area-inset-bottom, 0px)); }
     try {
       if (w._local || !state.db) { Object.assign(w, patch); renderAll(); }
       else await state.db.doc('words/' + id).update(patch);
-    } catch (err) { toast('Kaydedilemedi, bağlantıyı kontrol et.'); rev.writing = false; return; }
+    } catch (err) { toast('Couldn\'t save; check your connection.'); rev.writing = false; return; }
     rev.writing = false;
     const f = { reviewed: 1 }; f[g] = 1; bumpDay(f);
     advance(g !== 'miss');
@@ -1315,25 +1316,25 @@ main .wrap { padding-bottom: calc(104px + env(safe-area-inset-bottom, 0px)); }
     const todayD = state.days[todayISO()] || {};
 
     if (!rev.active) {
-      const settings = '<details class="settings"><summary>Ayarlar: ' + ({ card: 'anlamları yaz', choice: 'çoktan seçmeli', type: 'kelimeyi yaz' }[rev.quiz]) + ' · ' + (rev.limit ? 'tur başına ' + rev.limit : 'hepsi') + '</summary><div class="stack">' +
-        '<div><label class="lbl">Nasıl sorsun?</label>' + segHTML('quizSeg', 'three', [['card', 'Anlamları yaz'], ['choice', 'Çoktan seçmeli'], ['type', 'Kelimeyi yaz']], rev.quiz) + '</div>' +
-        (rev.quiz === 'type' ? '<p class="hint">Bu modda hep Türkçesini görüp kelimenin kendisini yazarsın.</p>' :
-          '<div><label class="lbl">Kart neyi göstersin?</label>' + segHTML('modeSeg', '', [['word', 'Kelimeyi gör, anlamlarını yaz'], ['meaning', 'Türkçesini gör, diğerlerini yaz']], rev.mode) + '</div>') +
-        '<div><label class="lbl">Tur başına kelime</label>' + segHTML('limitSeg', 'four', [[10, '10'], [20, '20'], [50, '50'], [0, 'Hepsi']], rev.limit) + '</div>' +
+      const settings = '<details class="settings"><summary>Settings: ' + ({ card: 'type the meanings', choice: 'multiple choice', type: 'type the word' }[rev.quiz]) + ' · ' + (rev.limit ? rev.limit + ' per round' : 'all') + '</summary><div class="stack">' +
+        '<div><label class="lbl">How should it ask?</label>' + segHTML('quizSeg', 'three', [['card', 'Type meanings'], ['choice', 'Multiple choice'], ['type', 'Type the word']], rev.quiz) + '</div>' +
+        (rev.quiz === 'type' ? '<p class="hint">In this mode you always see the ' + LANG_NAME[HOME()] + ' meaning and type the word itself.</p>' :
+          '<div><label class="lbl">What should the card show?</label>' + segHTML('modeSeg', '', [['word', 'See the word, type its meanings'], ['meaning', 'See the ' + LANG_NAME[HOME()] + ', type the rest']], rev.mode) + '</div>') +
+        '<div><label class="lbl">Words per round</label>' + segHTML('limitSeg', 'four', [[10, '10'], [20, '20'], [50, '50'], [0, 'All']], rev.limit) + '</div>' +
         '</div></details>';
-      const stats = '<div class="stats"><div class="stat"><b>' + due.length + '</b><span>bugün sırada</span></div><div class="stat"><b>' + sd + '</b><span>gün seri</span></div><div class="stat"><b>' + (wk.acc === null ? '–' : wk.acc + '%') + '</b><span>7 gün doğruluk</span></div></div>';
-      const todayLine = (todayD.reviewed || todayD.added) ? '<p class="hint">Bugün ' + (todayD.reviewed || 0) + ' tekrar yaptın' + (todayD.added ? ', ' + todayD.added + ' kelime ekledin' : '') + '. Bu hafta toplam ' + wk.reviewed + ' tekrar, ' + wk.added + ' yeni kelime.</p>' : '';
+      const stats = '<div class="stats"><div class="stat"><b>' + due.length + '</b><span>due today</span></div><div class="stat"><b>' + sd + '</b><span>day streak</span></div><div class="stat"><b>' + (wk.acc === null ? '–' : wk.acc + '%') + '</b><span>7-day accuracy</span></div></div>';
+      const todayLine = (todayD.reviewed || todayD.added) ? '<p class="hint">Today you did ' + plural(todayD.reviewed || 0, 'review', 'reviews') + (todayD.added ? ' and added ' + plural(todayD.added, 'word', 'words') : '') + '. This week: ' + plural(wk.reviewed, 'review', 'reviews') + ', ' + plural(wk.added, 'new word', 'new words') + '.</p>' : '';
       let main;
       if (!words.length) {
-        main = '<div class="card empty"><h2>Önce birkaç kelime ekle</h2><p>Ekle sekmesinden kelime yazınca burada kart olarak karşına çıkar.</p></div>';
+        main = '<div class="card empty"><h2>Add a few words first</h2><p>Words you add in the Add tab show up here as cards.</p></div>';
       } else if (due.length) {
-        main = '<div class="card stack"><div><h2 class="title">Bugün ' + due.length + ' kelime</h2>' +
-          '<p class="hint">Bilemediğin kelime aynı turda tekrar gelir. Bildiklerin 1, 3, 7, 14, 30 gün diye giderek seyrekleşir.</p></div>' + todayLine +
-          '<button class="btn primary block" type="button" id="startBtn">Başla' + (rev.limit && due.length > rev.limit ? ' (' + rev.limit + ' kelime)' : '') + '</button>' + settings + '</div>';
+        main = '<div class="card stack"><div><h2 class="title">' + due.length + (due.length === 1 ? ' word' : ' words') + ' today</h2>' +
+          '<p class="hint">A word you miss comes back in the same round. Words you know come back less and less often: after 1, 3, 7, 14, 30 days.</p></div>' + todayLine +
+          '<button class="btn primary block" type="button" id="startBtn">Start' + (rev.limit && due.length > rev.limit ? ' (' + rev.limit + ' words)' : '') + '</button>' + settings + '</div>';
       } else {
-        main = '<div class="card stack"><div><h2 class="title">Bugünlük bitti</h2>' +
-          '<p class="hint">' + (tomorrow ? 'Yarın ' + tomorrow + ' kelime seni bekliyor.' : 'Yakında tekrar günü gelen kelime yok.') + '</p></div>' + todayLine +
-          '<button class="btn block" type="button" id="aheadBtn">Erken çalış: en yakın 10 kelime</button>' + settings + '</div>';
+        main = '<div class="card stack"><div><h2 class="title">All done for today</h2>' +
+          '<p class="hint">' + (tomorrow ? tomorrow + (tomorrow === 1 ? ' word is' : ' words are') + ' waiting for you tomorrow.' : 'No words are due soon.') + '</p></div>' + todayLine +
+          '<button class="btn block" type="button" id="aheadBtn">Study ahead: the next 10 words</button>' + settings + '</div>';
       }
       el.innerHTML = stats + main;
       const seg = (id, fn) => { const s = $('#' + id); if (s) s.addEventListener('click', (e) => { const b = e.target.closest('button[data-v]'); if (!b) return; fn(b.dataset.v); saveSettings(); renderReview(); const d = $('#rev details'); if (d) d.open = true; }); };
@@ -1349,10 +1350,10 @@ main .wrap { padding-bottom: calc(104px + env(safe-area-inset-bottom, 0px)); }
     // session finished
     if (!rev.queue.length) {
       rev.active = false;
-      el.innerHTML = '<div class="card stack"><div><h2 class="title">Bitti!</h2>' +
-        '<p class="hint">' + rev.total + ' kelime tekrar ettin' + (rev.missed ? ', ' + rev.missed + ' kez takıldın; takıldıkların yarın yine gelecek.' : ', hepsini ilk seferde bildin.') +
-        (sd ? ' Seri: ' + sd + ' gün.' : '') + (tomorrow ? ' Yarın ' + tomorrow + ' kelime var.' : '') + '</p></div>' +
-        '<div class="btnrow"><button class="btn" type="button" id="toAdd">Yeni kelime ekle</button><button class="btn primary" type="button" id="again">' + (dueWords().length ? 'Kalanlara devam' : 'Listeye bak') + '</button></div></div>';
+      el.innerHTML = '<div class="card stack"><div><h2 class="title">Done!</h2>' +
+        '<p class="hint">You reviewed ' + rev.total + (rev.total === 1 ? ' word' : ' words') + (rev.missed ? ' and got stuck ' + rev.missed + (rev.missed === 1 ? ' time' : ' times') + '; those come back tomorrow.' : ' and knew them all the first time.') +
+        (sd ? ' Streak: ' + sd + (sd === 1 ? ' day.' : ' days.') : '') + (tomorrow ? ' ' + tomorrow + (tomorrow === 1 ? ' word' : ' words') + ' tomorrow.' : '') + '</p></div>' +
+        '<div class="btnrow"><button class="btn" type="button" id="toAdd">Add a new word</button><button class="btn primary" type="button" id="again">' + (dueWords().length ? 'Continue with the rest' : 'See the list') + '</button></div></div>';
       $('#toAdd').addEventListener('click', () => { location.hash = '#ekle'; });
       $('#again').addEventListener('click', () => { if (dueWords().length) renderReview(); else location.hash = '#liste'; });
       return;
@@ -1367,48 +1368,48 @@ main .wrap { padding-bottom: calc(104px + env(safe-area-inset-bottom, 0px)); }
     let choices = null;
     if (quiz === 'choice') { choices = rev.result ? rev.result.choices : choicesFor(w); if (!choices) quiz = 'card'; }
 
-    let html = '<div class="rtop"><span>' + (rev.done + 1) + ' / ' + rev.total + (rev.missed ? ' · ' + rev.missed + ' takıldı' : '') + '</span><button class="btn small ghost" type="button" id="quitBtn">Bitir</button></div>' +
+    let html = '<div class="rtop"><span>' + (rev.done + 1) + ' / ' + rev.total + (rev.missed ? ' · ' + rev.missed + ' missed' : '') + '</span><button class="btn small ghost" type="button" id="quitBtn">End</button></div>' +
       '<div class="bar"><i style="width:' + progress + '%"></i></div>' +
       '<div class="card rcard">' +
         '<div class="front"><span class="' + chipCls(f.lang) + '">' + esc(chipTxt(f.lang)) + '</span><div class="line"><p class="big">' + esc(f.text) + '</p>' + spkHTML(f.text, f.lang) + '</div>' +
-          (rev.revealed ? '' : '<span class="sub">' + (quiz === 'type' ? 'Kelimeyi yaz' : quiz === 'choice' ? 'Doğru karşılığı seç' : (f.lang === w.lang ? 'Anlamlarını yaz' : 'Diğer karşılıklarını yaz')) + '</span>') + '</div>';
+          (rev.revealed ? '' : '<span class="sub">' + (quiz === 'type' ? 'Type the word' : quiz === 'choice' ? 'Pick the right meaning' : (f.lang === w.lang ? 'Type its meanings' : 'Type the other translations')) + '</span>') + '</div>';
 
     if (!rev.revealed) {
       if (quiz === 'choice') {
         html += '<div class="opts">' + choices.map((c) => '<button class="opt" type="button" data-c="' + esc(c) + '">' + esc(c) + '</button>').join('') + '</div>';
       } else if (quiz === 'type') {
-        html += '<div class="typebox"><input type="text" id="typeIn" placeholder="…" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="done" autocomplete="off"><button class="btn primary block" type="button" id="checkBtn">Kontrol et</button></div>';
+        html += '<div class="typebox"><input type="text" id="typeIn" placeholder="…" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="done" autocomplete="off"><button class="btn primary block" type="button" id="checkBtn">Check</button></div>';
       } else {
         const ask = backOf(w);
         html += '<form class="writebox" id="writeBox" autocomplete="off">' + ask.map((row, i) =>
             '<label class="wrow"><span class="' + chipCls(row.lang) + '">' + esc(chipTxt(row.lang)) + '</span>' +
-            '<input type="text" data-l="' + row.lang + '" placeholder="' + esc({ en: 'İngilizcesi', de: 'Almancası', tr: 'Türkçesi' }[row.lang] || 'Kelimenin kendisi') + '" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="' + (i === ask.length - 1 ? 'done' : 'next') + '"' + (rev.checking ? ' disabled' : '') + '></label>').join('') +
-          '<button class="btn primary block" type="submit"' + (rev.checking ? ' disabled' : '') + '>' + (rev.checking ? 'Kontrol ediliyor…' : 'Kontrol et') + '</button>' +
-          '<button class="btn small ghost" type="button" id="revealBtn"' + (rev.checking ? ' disabled' : '') + '>Bilmiyorum, cevabı göster</button></form>';
+            '<input type="text" data-l="' + row.lang + '" placeholder="' + esc(row.lang === w.lang ? 'The word itself' : LANG_NAME[row.lang] || 'The word itself') + '" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="' + (i === ask.length - 1 ? 'done' : 'next') + '"' + (rev.checking ? ' disabled' : '') + '></label>').join('') +
+          '<button class="btn primary block" type="submit"' + (rev.checking ? ' disabled' : '') + '>' + (rev.checking ? 'Checking…' : 'Check') + '</button>' +
+          '<button class="btn small ghost" type="button" id="revealBtn"' + (rev.checking ? ' disabled' : '') + '>I don\'t know, show the answer</button></form>';
       }
     } else {
       const r = rev.result;
       if (r && quiz === 'choice') {
         html += '<div class="opts">' + r.choices.map((c) => '<button class="opt ' + (normAns(c) === normAns(r.correct) ? 'right' : (normAns(c) === normAns(r.chosen) ? 'wrong' : '')) + '" type="button" disabled>' + esc(c) + '</button>').join('') + '</div>';
       } else if (r && quiz === 'type') {
-        html += '<div class="notice ' + (r.ok ? 'good' : 'err') + '">' + (r.ok ? 'Doğru: ' : 'Yazdığın: “' + esc(r.chosen || '—') + '” · Doğrusu: ') + '<b>' + esc(r.correct) + '</b></div>';
+        html += '<div class="notice ' + (r.ok ? 'good' : 'err') + '">' + (r.ok ? 'Correct: ' : 'You typed: “' + esc(r.chosen || '—') + '” · Correct: ') + '<b>' + esc(r.correct) + '</b></div>';
       }
       const marks = r && r.kind === 'write' ? Object.fromEntries(r.rows.map((x) => [x.lang, x])) : null;
       const rows = backOf(w).map((row) => {
         const m = marks && marks[row.lang];
         if (!m) return '<div class="arow"><span class="' + chipCls(row.lang) + '">' + esc(chipTxt(row.lang)) + '</span><span>' + esc(row.text) + '</span>' + spkHTML(row.text, row.lang) + '</div>';
         return '<div class="arow ' + (m.ok ? 'ok' : 'no') + '"><span class="' + chipCls(row.lang) + '">' + esc(chipTxt(row.lang)) + '</span><span>' + esc(row.text) +
-          '<span class="you">' + (m.ok ? '✓ ' : '✗ ') + (m.typed ? 'yazdığın: ' + esc(m.typed) : 'boş bıraktın') + (m.note ? ' · ' + esc(m.note) : '') + '</span></span>' + spkHTML(row.text, row.lang) + '</div>';
+          '<span class="you">' + (m.ok ? '✓ ' : '✗ ') + (m.typed ? 'you typed: ' + esc(m.typed) : 'left empty') + (m.note ? ' · ' + esc(m.note) : '') + '</span></span>' + spkHTML(row.text, row.lang) + '</div>';
       }).join('');
       const exs = LANGS.filter((l) => w.example && w.example[l]).map((l) => '<div class="exline" data-lg="' + l + '"><span class="chip ' + l + '">' + l.toUpperCase() + '</span><span>' + esc(w.example[l]) + '</span>' + spkHTML(w.example[l], l) + '</div>').join('');
       const sug = r ? (r.sug || (r.ok ? 'ok' : 'miss')) : null;
       const cls = (g, base) => base + (sug && sug !== g ? ' dim' : '');
       html += '<div class="answer">' + rows + (exs ? '<div class="exs">' + exs + '</div>' : '') + (w.note ? '<p class="hint">' + esc(w.note) + '</p>' : '') + (rev.fallbackNote && r && r.kind === 'write' ? '<p class="hint">' + esc(rev.fallbackNote) + '</p>' : '') + '</div>' +
         '<div class="grade">' +
-          '<button class="' + cls('miss', 'btn bad') + '" type="button" id="missBtn">Bilmedim<small>birazdan yine</small></button>' +
-          '<button class="' + cls('hard', 'btn hard') + '" type="button" id="hardBtn">Zor<small>' + hardInterval(w) + ' gün sonra</small></button>' +
-          '<button class="' + cls('ok', 'btn primary') + '" type="button" id="okBtn">Bildim<small>' + nextInterval(w) + ' gün sonra</small></button>' +
-        '</div>' + (sug ? '<p class="hint" style="text-align:center">1 · 2 · 3 tuşlarıyla da seçebilirsin</p>' : '');
+          '<button class="' + cls('miss', 'btn bad') + '" type="button" id="missBtn">Didn\'t know<small>again soon</small></button>' +
+          '<button class="' + cls('hard', 'btn hard') + '" type="button" id="hardBtn">Hard<small>in ' + hardInterval(w) + (hardInterval(w) === 1 ? ' day' : ' days') + '</small></button>' +
+          '<button class="' + cls('ok', 'btn primary') + '" type="button" id="okBtn">Knew it<small>in ' + nextInterval(w) + (nextInterval(w) === 1 ? ' day' : ' days') + '</small></button>' +
+        '</div>' + (sug ? '<p class="hint" style="text-align:center">You can also press 1 · 2 · 3</p>' : '');
     }
     html += '</div>';
     el.innerHTML = html;
@@ -1454,7 +1455,7 @@ main .wrap { padding-bottom: calc(104px + env(safe-area-inset-bottom, 0px)); }
 
   // ---------- list rendering ----------
   function dueLabel(w) {
-    if (isDue(w)) return '<span class="due now">bugün</span>';
+    if (isDue(w)) return '<span class="due now">today</span>';
     return '<span class="due">' + fmtDate(w.due) + '</span>';
   }
 
@@ -1464,23 +1465,23 @@ main .wrap { padding-bottom: calc(104px + env(safe-area-inset-bottom, 0px)); }
     const exs = LANGS.filter((l) => w.example && w.example[l]).map((l) =>
       '<div class="exline" data-lg="' + l + '"><span class="chip ' + l + '">' + l.toUpperCase() + '</span><span>' + esc(w.example[l]) + '</span>' + spkHTML(w.example[l], l) + '</div>').join('');
     const meta = [];
-    if (!isTarget(w.lang) && w.langName) meta.push(esc(w.langName));
-    if (w.plural) meta.push('Çoğul: ' + esc(w.plural));
+    if (!isTarget(w.lang) && (LANG_NAME[w.lang] || w.langName)) meta.push(esc(LANG_NAME[w.lang] || w.langName));
+    if (w.plural) meta.push('Plural: ' + esc(w.plural));
     if (POS_TR[w.pos]) meta.push(POS_TR[w.pos]);
-    meta.push(!w.reps ? 'Yeni' : (w.interval || 0) >= 30 ? 'Oturdu' : 'Öğreniliyor');
-    if (w.reps || w.lapses) meta.push((w.reps || 0) + ' kez bildin' + (w.lapses ? ', ' + w.lapses + ' kez takıldın' : ''));
-    if (w.createdAt) meta.push((w.auto ? 'Günün kelimesi olarak eklendi: ' : 'Eklendi: ') + fmtDate(w.createdAt));
+    meta.push(!w.reps ? 'New' : (w.interval || 0) >= 30 ? 'Learned' : 'Learning');
+    if (w.reps || w.lapses) meta.push('Known ' + (w.reps || 0) + (w.reps === 1 ? ' time' : ' times') + (w.lapses ? ', missed ' + w.lapses + (w.lapses === 1 ? ' time' : ' times') : ''));
+    if (w.createdAt) meta.push((w.auto ? 'Added as word of the day: ' : 'Added: ') + fmtDate(w.createdAt));
     return '<article class="word" data-lang="' + (isTarget(w.lang) ? w.lang : 'xx') + '" data-id="' + esc(w.id) + '" tabindex="0">' +
-      '<div class="top"><span class="' + chipCls(w.lang) + '">' + esc(chipTxt(w.lang)) + '</span><span class="term">' + esc(w.term) + (w.auto ? ' <span class="autob" title="Günün kelimesi">✨</span>' : '') + '</span>' + spkHTML(w.term, w.lang) + dueLabel(w) + '</div>' +
+      '<div class="top"><span class="' + chipCls(w.lang) + '">' + esc(chipTxt(w.lang)) + '</span><span class="term">' + esc(w.term) + (w.auto ? ' <span class="autob" title="Word of the day">✨</span>' : '') + '</span>' + spkHTML(w.term, w.lang) + dueLabel(w) + '</div>' +
       (others ? '<div class="others">' + others + '</div>' : '') +
       '<div class="more">' +
         (exs ? '<div class="stack" style="gap:6px">' + exs + '</div>' : '') +
         (w.note ? '<p class="hint">' + esc(w.note) + '</p>' : '') +
         '<div class="meta">' + meta.map((m) => '<span>' + m + '</span>').join('') + '</div>' +
         '<div class="actions">' +
-          '<button class="btn small ghost edit-btn" type="button">Düzenle</button>' +
-          '<button class="btn small danger ghost del" type="button">Sil</button>' +
-          '<span class="confirm">Silinsin mi? <button class="btn small danger yes" type="button">Evet, sil</button><button class="btn small ghost no" type="button">Hayır</button></span>' +
+          '<button class="btn small ghost edit-btn" type="button">Edit</button>' +
+          '<button class="btn small danger ghost del" type="button">Delete</button>' +
+          '<span class="confirm">Delete it? <button class="btn small danger yes" type="button">Yes, delete</button><button class="btn small ghost no" type="button">No</button></span>' +
         '</div>' +
       '</div>' +
     '</article>';
@@ -1489,14 +1490,14 @@ main .wrap { padding-bottom: calc(104px + env(safe-area-inset-bottom, 0px)); }
   // inline edit form for one saved word (replaces the card's expanded part)
   function editHTML(w) {
     const rows = [];
-    if (!isTarget(w.lang)) rows.push(['src', chipCls(w.lang), chipTxt(w.lang), w.term, 'Kaynak dildeki hali']);
-    LANGS.forEach((l) => { rows.push([l, 'chip ' + l, l.toUpperCase(), w[l], LANG_NAME[l]]); if (l === 'de') rows.push(['pl', 'chip de', 'PL', w.plural, 'Çoğul (Almanca isim)']); });
+    if (!isTarget(w.lang)) rows.push(['src', chipCls(w.lang), chipTxt(w.lang), w.term, 'In the original language']);
+    LANGS.forEach((l) => { rows.push([l, 'chip ' + l, l.toUpperCase(), w[l], LANG_NAME[l]]); if (l === 'de') rows.push(['pl', 'chip de', 'PL', w.plural, 'Plural (German noun)']); });
     return '<div class="stack edit">' +
       rows.map(([k, cls, c, v, ph]) => '<div class="trow"' + (k === 'pl' ? ' data-lg="de"' : isTarget(k) ? ' data-lg="' + k + '"' : '') + '><span class="' + cls + '"' + (k === 'pl' ? ' style="opacity:.55"' : '') + '>' + esc(c) + '</span><textarea class="fit one" rows="1" data-k="' + k + '" placeholder="' + esc(ph) + '">' + esc(v || '') + '</textarea></div>').join('') +
-      '<div class="row" style="justify-content:space-between;margin:4px 0 -4px"><label class="lbl" style="margin:0">Örnek cümle</label>' + (state.sample && !state.sampleOff ? '<button class="linkish egen" type="button">Örnek üret</button>' : '') + '</div>' +
+      '<div class="row" style="justify-content:space-between;margin:4px 0 -4px"><label class="lbl" style="margin:0">Example sentence</label>' + (state.sample && !state.sampleOff ? '<button class="linkish egen" type="button">Generate example</button>' : '') + '</div>' +
       LANGS.map((l) => '<div class="ex" data-lg="' + l + '"><span class="chip ' + l + '">' + l.toUpperCase() + '</span><textarea class="fit" data-k="ex-' + l + '" rows="2">' + esc(w.example && w.example[l] || '') + '</textarea></div>').join('') +
-      '<textarea class="fit" rows="1" data-k="note" placeholder="Not (isteğe bağlı)">' + esc(w.note || '') + '</textarea>' +
-      '<div class="btnrow"><button class="btn small ghost ecancel" type="button">Vazgeç</button><button class="btn small primary esave" type="button">Kaydet</button></div>' +
+      '<textarea class="fit" rows="1" data-k="note" placeholder="Note (optional)">' + esc(w.note || '') + '</textarea>' +
+      '<div class="btnrow"><button class="btn small ghost ecancel" type="button">Cancel</button><button class="btn small primary esave" type="button">Save</button></div>' +
     '</div>';
   }
 
@@ -1512,24 +1513,24 @@ main .wrap { padding-bottom: calc(104px + env(safe-area-inset-bottom, 0px)); }
     try {
       if (w._local || !state.db) { Object.assign(w, patch); renderAll(); }
       else await state.db.doc('words/' + id).update(patch);
-      toast('Güncellendi: ' + patch.term);
-    } catch (err) { toast('Kaydedilemedi, tekrar dene.'); if (btn) btn.disabled = false; }
+      toast('Updated: ' + patch.term);
+    } catch (err) { toast('Couldn\'t save, try again.'); if (btn) btn.disabled = false; }
   }
 
   async function genExample(card) {
     const w = wordById(card.dataset.id); if (!w || !state.sample) return;
     const get = (k) => { const el = card.querySelector('[data-k="' + k + '"]'); return el ? el.value.trim() : ''; };
-    const btn = card.querySelector('.egen'); if (btn) { btn.disabled = true; btn.textContent = 'Üretiliyor…'; }
+    const btn = card.querySelector('.egen'); if (btn) { btn.disabled = true; btn.textContent = 'Generating…'; }
     try {
       const r = await state.sample.json(examplePrompt(Object.assign({ source: w.source }, Object.fromEntries(LANGS.map((l) => [l, get(l) || w[l]])))), { modelTier: 'quick', cache: false });
       LANGS.forEach((l) => { const el = card.querySelector('[data-k="ex-' + l + '"]'); if (el && r && str(r[l])) { el.value = str(r[l]); fit(el); } });
-    } catch (err) { toast(sampleCopy(err && err.code) || 'Üretilemedi.'); }
-    if (btn) { btn.disabled = false; btn.textContent = 'Örnek üret'; }
+    } catch (err) { toast(sampleCopy(err && err.code) || 'Couldn\'t generate one.'); }
+    if (btn) { btn.disabled = false; btn.textContent = 'Generate example'; }
   }
 
   function emptyHTML(kind) {
-    if (kind === 'recent') return '<div class="card empty"><h2>İlk kelimeni ekle</h2><p>Aklına gelen ya da bir yerde görüp bilmediğin kelimeyi yukarıya yaz, Çevir\'e bas. Hangi dilde olduğu fark etmez.</p><p>Telefonda hızlı açmak için: tarayıcıda Paylaş → Ana Ekrana Ekle.</p></div>';
-    return '<div class="card empty"><h2>Burası henüz boş</h2><p>Bu filtreye uyan kelime yok. Ekle sekmesinden yeni kelime yazabilirsin.</p></div>';
+    if (kind === 'recent') return '<div class="card empty"><h2>Add your first word</h2><p>Type a word you came across and don\'t know, then tap Translate. Any language works.</p><p>To open it quickly on your phone: in the browser tap Share → Add to Home Screen.</p></div>';
+    return '<div class="card empty"><h2>Nothing here yet</h2><p>No words match this filter. You can add new words in the Add tab.</p></div>';
   }
 
   function matchesFilter(w) {
@@ -1555,10 +1556,10 @@ main .wrap { padding-bottom: calc(104px + env(safe-area-inset-bottom, 0px)); }
     return i === -1 ? LADDER.length + 1 : i + 2;
   }
   function stageLabel(k) {
-    if (k === 0) return ['Yeni', 'henüz hiç tekrar edilmedi'];
-    if (k === 1) return ['Takıldıkların', 'baştan başlıyor'];
+    if (k === 0) return ['New', 'not reviewed yet'];
+    if (k === 1) return ['Missed', 'starting over'];
     const d = LADDER[k - 2] || LADDER[LADDER.length - 1];
-    return [(k - 1) + '. aşama', d + ' günde bir' + (d >= 30 ? ' · oturdu' : '')];
+    return ['Stage ' + (k - 1), 'every ' + (d === 1 ? 'day' : d + ' days') + (d >= 30 ? ' · learned' : '')];
   }
   const openStages = new Set();   // groups the user collapsed are remembered for this visit
   function groupedHTML(list) {
@@ -1573,7 +1574,7 @@ main .wrap { padding-bottom: calc(104px + env(safe-area-inset-bottom, 0px)); }
       return '<details class="grp" data-k="' + k + '"' + (openStages.has('x' + k) ? '' : ' open') + '><summary>' +
         '<span class="gname">' + name + '<small>' + sub + '</small></span>' +
         (k >= 2 ? '<span class="dots" aria-hidden="true">' + dots + '</span>' : '') +
-        (today ? '<span class="pill">' + today + ' bugün</span>' : '') + '<span class="gcount">' + ws.length + '</span></summary>' +
+        (today ? '<span class="pill">' + today + ' today</span>' : '') + '<span class="gcount">' + ws.length + '</span></summary>' +
         '<div class="list">' + ws.map(wordHTML).join('') + '</div></details>';
     }).join('');
   }
@@ -1584,7 +1585,7 @@ main .wrap { padding-bottom: calc(104px + env(safe-area-inset-bottom, 0px)); }
 
   function renderAll() {
     const words = allWords();
-    $('#count').textContent = words.length + ' kelime';
+    $('#count').textContent = words.length + (words.length === 1 ? ' word' : ' words');
     renderStreak();
     const due = dueWords().length;
     const badge = $('#dueBadge'); badge.textContent = due > 99 ? '99+' : String(due); badge.hidden = !due;
@@ -1596,13 +1597,13 @@ main .wrap { padding-bottom: calc(104px + env(safe-area-inset-bottom, 0px)); }
     const fresh = words.filter((w) => !w.reps).length;
     const learning = words.filter((w) => (w.reps || 0) > 0 && (w.interval || 0) < 30).length;
     const known = words.filter((w) => (w.interval || 0) >= 30).length;
-    $('#listStats').innerHTML = [[words.length, 'toplam'], [fresh, 'yeni'], [learning, 'öğreniliyor'], [known, 'oturdu']]
+    $('#listStats').innerHTML = [[words.length, 'total'], [fresh, 'new'], [learning, 'learning'], [known, 'learned']]
       .map(([n, l]) => '<div class="stat"><b>' + n + '</b><span>' + l + '</span></div>').join('');
 
     const q = norm(state.q);
     const filtered = words.filter((w) => matchesFilter(w) &&
       (!q || LANGS.some((l) => norm(w[l]).includes(q)) || norm(w.term).includes(q) || norm(w.typed).includes(q) || norm(w.note).includes(q))).sort(sorter);
-    $('#listCount').textContent = words.length ? (filtered.length + ' / ' + words.length + ' kelime') : '';
+    $('#listCount').textContent = words.length ? (filtered.length + ' / ' + words.length + ' words') : '';
     $('#all').innerHTML = !filtered.length ? emptyHTML('list') : state.sort === 'stage' ? groupedHTML(filtered) : filtered.map(wordHTML).join('');
     $('#exportRow').hidden = !words.length;
 
@@ -1642,14 +1643,14 @@ main .wrap { padding-bottom: calc(104px + env(safe-area-inset-bottom, 0px)); }
     try {
       if (w._local || !state.db) { state.local = state.local.filter((x) => x.id !== id); renderAll(); }
       else await state.db.doc('words/' + id).delete();
-      toast('Silindi: ' + w.term, { label: 'Geri al', onClick: async () => {
+      toast('Deleted: ' + w.term, { label: 'Undo', onClick: async () => {
         try {
           if (w._local || !state.db) { state.local.unshift(Object.assign({ id, _local: true }, copy)); renderAll(); }
           else await state.db.collection('words').doc(id).set(copy);
-          toast('Geri alındı: ' + w.term);
-        } catch (err) { toast('Geri alınamadı.'); }
+          toast('Restored: ' + w.term);
+        } catch (err) { toast('Couldn\'t undo.'); }
       } });
-    } catch (err) { toast('Silinemedi, tekrar dene.'); }
+    } catch (err) { toast('Couldn\'t delete, try again.'); }
   }
 
   $('#filters').addEventListener('click', (e) => {
@@ -1667,7 +1668,7 @@ main .wrap { padding-bottom: calc(104px + env(safe-area-inset-bottom, 0px)); }
   // ---------- export ----------
   const csvCell = (v) => { const s = String(v ?? ''); return /[",\n;]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
   function csvText() {
-    const head = ['kelime', 'dil'].concat(LANGS, ['cogul', 'tur', 'not'], LANGS.map((l) => 'ornek_' + l), ['tekrar_gunu', 'bildin', 'takildin', 'eklendi']);
+    const head = ['word', 'language'].concat(LANGS, ['plural', 'part_of_speech', 'note'], LANGS.map((l) => 'example_' + l), ['due', 'known', 'missed', 'added']);
     const rows = allWords().map((w) => [w.term, w.lang].concat(LANGS.map((l) => w[l]), [w.plural, POS_TR[w.pos] || '', w.note], LANGS.map((l) => w.example && w.example[l]), [w.due, w.reps || 0, w.lapses || 0, (w.createdAt || '').slice(0, 10)]));
     return '﻿' + [head].concat(rows).map((r) => r.map(csvCell).join(',')).join('\n');
   }
@@ -1680,13 +1681,13 @@ main .wrap { padding-bottom: calc(104px + env(safe-area-inset-bottom, 0px)); }
   }
   $('#csvBtn').addEventListener('click', async () => {
     if (!state.downloads) return;
-    try { await state.downloads.save({ filename: 'kelime-defteri-' + todayISO() + '.csv', data: csvText() }); toast('CSV kaydedildi'); }
-    catch (err) { if (err && err.code !== 'declined') toast('İndirilemedi.'); }
+    try { await state.downloads.save({ filename: 'word-notebook-' + todayISO() + '.csv', data: csvText() }); toast('CSV saved'); }
+    catch (err) { if (err && err.code !== 'declined') toast('Couldn\'t download.'); }
   });
   $('#ankiBtn').addEventListener('click', async () => {
     const text = ankiText(); const box = $('#exportBox');
-    try { await navigator.clipboard.writeText(text); toast('Kopyalandı. Anki\'de İçe Aktar → sekmeyle ayrılmış.'); box.hidden = true; }
-    catch (err) { box.value = text; box.hidden = false; box.focus(); box.select(); toast('Metni buradan kopyalayabilirsin.'); }
+    try { await navigator.clipboard.writeText(text); toast('Copied. In Anki: Import → tab separated.'); box.hidden = true; }
+    catch (err) { box.value = text; box.hidden = false; box.focus(); box.select(); toast('You can copy the text from here.'); }
   });
 
   // ======================================================================
@@ -1699,7 +1700,7 @@ main .wrap { padding-bottom: calc(104px + env(safe-area-inset-bottom, 0px)); }
   const nowISO = () => new Date().toISOString();
   const genId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
   const stamp = (w) => (w && (w.updatedAt || w.createdAt)) || '';
-  const fmtTime = (iso) => { try { return new Date(iso).toLocaleString('tr-TR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }); } catch (e) { return ''; } };
+  const fmtTime = (iso) => { try { return new Date(iso).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }); } catch (e) { return ''; } };
   const lsGet = (k) => { try { return localStorage.getItem(k) || ''; } catch (e) { return ''; } };
   const lsSet = (k, v) => { try { if (v) localStorage.setItem(k, v); else localStorage.removeItem(k); } catch (e) {} };
 
@@ -1723,7 +1724,7 @@ main .wrap { padding-bottom: calc(104px + env(safe-area-inset-bottom, 0px)); }
     return { docs: Object.keys(data.days).map((k) => ({ id: k, data: () => Object.assign({}, data.days[k]) })) };
   }
   function emit(col) { listeners[col].forEach((cb) => { try { cb(snapshot(col)); } catch (e) {} }); }
-  function writeLocal() { try { localStorage.setItem(DATA_KEY, JSON.stringify(data)); return true; } catch (e) { toast('Yerel depolama dolu; kelime kaydedilemedi.'); return false; } }
+  function writeLocal() { try { localStorage.setItem(DATA_KEY, JSON.stringify(data)); return true; } catch (e) { toast('Local storage is full; the word wasn\'t saved.'); return false; } }
   function persist(col) { writeLocal(); if (col) emit(col); scheduleSync(); }
   function docRef(col, id) {
     return {
@@ -1782,14 +1783,14 @@ main .wrap { padding-bottom: calc(104px + env(safe-area-inset-bottom, 0px)); }
   function scheduleSync() { dirty = true; clearTimeout(syncTimer); syncTimer = setTimeout(syncNow, 1500); }
   async function syncNow() {
     if (syncing) return;
-    if (!getToken()) { setSyncHint('Yedek için erişim şifresi gerekli.'); return; }
+    if (!getToken()) { setSyncHint('Backup needs the access password.'); return; }
     syncing = true; dirty = false;
     try {
       const r = await api('POST', '/api/sync', { words: data.words, days: data.days, deleted: data.deleted });
-      setSyncHint('Yedeklendi · ' + fmtTime(r.syncedAt) + ' · ' + r.words + ' kelime');
+      setSyncHint('Backed up · ' + fmtTime(r.syncedAt) + ' · ' + r.words + ' words');
       if (r.serverOnly > 0) setTimeout(pullFromServer, 0);   // the server has a word this phone hasn't seen (word of the day)
     } catch (err) {
-      dirty = true; setSyncHint('Yedeklenemedi: ' + apiCopy(err.code));
+      dirty = true; setSyncHint('Backup failed: ' + apiCopy(err.code));
     } finally {
       syncing = false;
       if (dirty) { clearTimeout(syncTimer); syncTimer = setTimeout(syncNow, 20000); }
@@ -1825,10 +1826,10 @@ main .wrap { padding-bottom: calc(104px + env(safe-area-inset-bottom, 0px)); }
       if (!remote) { if (data.words.length) scheduleSync(); return 'empty'; }
       const changed = merge(remote);
       if (changed) { writeLocal(); emit('words'); emit('days'); }
-      setSyncHint('Yedek · ' + fmtTime(remote.syncedAt) + ' · ' + (remote.words || []).length + ' kelime');
+      setSyncHint('Backup · ' + fmtTime(remote.syncedAt) + ' · ' + (remote.words || []).length + ' words');
       scheduleSync();
       return 'merged';
-    } catch (err) { setSyncHint('Yedeğe ulaşılamadı: ' + apiCopy(err.code)); return 'error'; }
+    } catch (err) { setSyncHint('Couldn\'t reach the backup: ' + apiCopy(err.code)); return 'error'; }
   }
   async function maybeSeed() {
     if (data.words.length || lsGet(SEED_KEY)) return;
@@ -1839,24 +1840,24 @@ main .wrap { padding-bottom: calc(104px + env(safe-area-inset-bottom, 0px)); }
         data.words = s.words.filter((w) => w && w.id && !data.deleted[w.id]);
         data.days = Object.assign({}, s.days || {}, data.days);
         persist(); emit('words'); emit('days');
-        toast(data.words.length + ' kelime eski defterden aktarıldı');
+        toast(plural(data.words.length, 'word', 'words') + ' imported from the old notebook');
       }
       lsSet(SEED_KEY, '1');
     } catch (e) {}
   }
-  $('#syncBtn').addEventListener('click', async () => { if (!getToken()) { showTokenCard(); return; } setSyncHint('Yedekleniyor…'); await pullFromServer(); await syncNow(); });
+  $('#syncBtn').addEventListener('click', async () => { if (!getToken()) { showTokenCard(); return; } setSyncHint('Backing up…'); await pullFromServer(); await syncNow(); });
 
   // ---------- access token ----------
   function apiCopy(code) {
     switch (code) {
-      case 'no_token': return 'erişim şifresi girilmedi';
-      case 'unauthorized': return 'erişim şifresi yanlış';
-      case 'setup': return 'sunucuda APP_TOKEN ayarlanmamış';
-      case 'no_api_key': return 'ANTHROPIC_API_KEY ayarlanmamış';
-      case 'bad_api_key': return 'Anthropic anahtarı geçersiz';
-      case 'network': return 'bağlantı yok';
-      case 'rate_limited': return 'çok sık istek';
-      default: return 'sunucu hatası' + (code ? ' (' + code + ')' : '');
+      case 'no_token': return 'no access password entered';
+      case 'unauthorized': return 'wrong access password';
+      case 'setup': return 'APP_TOKEN is not set on the server';
+      case 'no_api_key': return 'ANTHROPIC_API_KEY is not set';
+      case 'bad_api_key': return 'the Anthropic key is invalid';
+      case 'network': return 'no connection';
+      case 'rate_limited': return 'too many requests';
+      default: return 'server error' + (code ? ' (' + code + ')' : '');
     }
   }
   function showTokenCard(msg) {
@@ -1864,31 +1865,31 @@ main .wrap { padding-bottom: calc(104px + env(safe-area-inset-bottom, 0px)); }
     if (location.hash !== '#ekle' && location.hash !== '') location.hash = '#ekle';
     $('#tokenInput').focus();
   }
-  function refreshTokenHint() { $('#tokenHint').textContent = getToken() ? 'Bağlı' : 'Girilmedi'; }
+  function refreshTokenHint() { $('#tokenHint').textContent = getToken() ? 'Connected' : 'Not entered'; }
   $('#tokenForm').addEventListener('submit', async (e) => {
     e.preventDefault();
     const t = $('#tokenInput').value.trim(); if (!t) return;
     const prev = getToken(); lsSet(TOKEN_KEY, t);
-    const btn = $('#tokenForm button'); btn.disabled = true; $('#tokenMsg').textContent = 'Kontrol ediliyor…';
+    const btn = $('#tokenForm button'); btn.disabled = true; $('#tokenMsg').textContent = 'Checking…';
     try {
       const me = await api('GET', '/api/me');
       $('#tokenCard').hidden = true; $('#tokenInput').value = ''; $('#tokenMsg').textContent = '';
       state.sampleOff = false; refreshTokenHint();
-      toast(me.anthropic ? 'Bağlandı' : 'Bağlandı. Çeviri için ANTHROPIC_API_KEY de gerekli.');
+      toast(me.anthropic ? 'Connected' : 'Connected. Translation also needs ANTHROPIC_API_KEY.');
       await pullFromServer(); await maybeSeed(); refreshSettings();
     } catch (err) {
       lsSet(TOKEN_KEY, prev); $('#tokenMsg').textContent = apiCopy(err.code).replace(/^./, (c) => c.toUpperCase()) + '.';
     } finally { btn.disabled = false; }
   });
   $('#tokenBtn').addEventListener('click', () => showTokenCard(''));
-  // "Son eklenenler" open/closed is remembered on this phone
+  // "Recently added" open/closed is remembered on this phone
   try { if (localStorage.getItem('kd.recentClosed') === '1') $('#recentFold').open = false; } catch (e) {}
   $('#recentFold').addEventListener('toggle', () => { try { localStorage.setItem('kd.recentClosed', $('#recentFold').open ? '0' : '1'); } catch (e) {} });
   $('#langToggles').addEventListener('click', (e) => {
     const b = e.target.closest('button[data-l]'); if (!b) return;
     const l = b.dataset.l;
     const next = LANGS.includes(l) ? LANGS.filter((x) => x !== l) : ALL_LANGS.filter((x) => LANGS.includes(x) || x === l);
-    if (!next.length) { toast('En az bir dil açık kalmalı.'); return; }
+    if (!next.length) { toast('Keep at least one language on.'); return; }
     setLangs(next, true);
   });
   document.addEventListener('click', (e) => { const dd = $('#langDD'); if (dd && dd.open && !dd.contains(e.target)) dd.open = false; });
@@ -1912,7 +1913,7 @@ main .wrap { padding-bottom: calc(104px + env(safe-area-inset-bottom, 0px)); }
     try {
       for (let i = 0; i < todo.length; i += BULK_MAX) {
         const batch = todo.slice(i, i + BULK_MAX);
-        btn.textContent = 'Çevriliyor… ' + done + ' / ' + todo.length;
+        btn.textContent = 'Translating… ' + done + ' / ' + todo.length;
         const arr = await state.sample.json(fillPrompt(batch), { modelTier: 'quick', cache: false });
         for (const r of (Array.isArray(arr) ? arr : [])) {
           const w = r && wordById(r.id); if (!w) continue;
@@ -1921,14 +1922,14 @@ main .wrap { padding-bottom: calc(104px + env(safe-area-inset-bottom, 0px)); }
           await state.db.doc('words/' + w.id).update(patch); done++;
         }
       }
-      toast(done + ' kelimenin çevirisi tamamlandı.');
-    } catch (err) { toast('Tamamlanamadı: ' + sampleCopy(err && err.code)); }
+      toast('Filled in translations for ' + done + (done === 1 ? ' word.' : ' words.'));
+    } catch (err) { toast('Couldn\'t finish: ' + sampleCopy(err && err.code)); }
     btn.disabled = false; applyLangs();
   });
   applyLangs();
   $('#setBack').addEventListener('click', () => { location.hash = '#' + lastView; });
   $('#resetBtn').addEventListener('click', () => {
-    if (!data.words.length) { toast('Kelime yok.'); return; }
+    if (!data.words.length) { toast('No words yet.'); return; }
     $('#resetAsk').hidden = false; $('#resetBtn').disabled = true;
     $('#resetAsk').scrollIntoView({ behavior: 'smooth', block: 'center' });
   });
@@ -1938,7 +1939,7 @@ main .wrap { padding-bottom: calc(104px + env(safe-area-inset-bottom, 0px)); }
     const today = todayISO(), now = nowISO();
     data.words.forEach((w) => { Object.assign(w, { due: today, interval: 0, reps: 0, lapses: 0, ease: 2.5, status: 'new', updatedAt: now }); delete w.lastReview; delete w.lastResult; });
     persist('words');
-    toast(data.words.length + ' kelime sıfırlandı; hepsi bugün tekrarda.');
+    toast(plural(data.words.length, 'word', 'words') + ' reset; all due today.');
   });
 
   // ---------- push notifications ----------
@@ -1953,11 +1954,11 @@ main .wrap { padding-bottom: calc(104px + env(safe-area-inset-bottom, 0px)); }
     return Notification.permission === 'denied' ? 'denied' : 'off';
   }
   async function enablePush() {
-    if (!pushSupported) { if (isIOS && !standalone) { $('#iosNotice').hidden = false; toast('Önce ana ekrana ekle.'); } else toast('Bu tarayıcı bildirim desteklemiyor.'); return; }
-    if (!getToken()) { showTokenCard('Bildirim için önce erişim şifresini gir.'); return; }
+    if (!pushSupported) { if (isIOS && !standalone) { $('#iosNotice').hidden = false; toast('Add it to your home screen first.'); } else toast('This browser doesn\'t support notifications.'); return; }
+    if (!getToken()) { showTokenCard('Enter the access password first to turn on notifications.'); return; }
     let perm = Notification.permission;
     if (perm !== 'granted') perm = await Notification.requestPermission();   // must stay inside the tap
-    if (perm !== 'granted') { toast('Bildirim izni verilmedi.'); refreshSettings(); return; }
+    if (perm !== 'granted') { toast('Notification permission wasn\'t given.'); refreshSettings(); return; }
     try {
       const reg = await navigator.serviceWorker.ready;
       const me = await api('GET', '/api/me');
@@ -1965,16 +1966,16 @@ main .wrap { padding-bottom: calc(104px + env(safe-area-inset-bottom, 0px)); }
       if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64ToBytes(me.vapid) });
       await api('POST', '/api/subscribe', { subscription: sub.toJSON(), tz: (Intl.DateTimeFormat().resolvedOptions().timeZone) || 'Europe/Istanbul' });
       lsSet(NUDGE_KEY, '1');
-      toast('Bildirimler açık: her gün ' + remindAt + '.');
-    } catch (err) { toast('Bildirim açılamadı: ' + apiCopy(err.code)); }
+      toast('Notifications on: every day at ' + remindAt + '.');
+    } catch (err) { toast('Couldn\'t turn on notifications: ' + apiCopy(err.code)); }
     refreshSettings();
   }
   async function disablePush() {
     try {
       const reg = await navigator.serviceWorker.getRegistration(); const sub = reg && await reg.pushManager.getSubscription();
       if (sub) { await api('DELETE', '/api/subscribe', { endpoint: sub.endpoint }).catch(() => {}); await sub.unsubscribe(); }
-      toast('Bildirimler kapatıldı.');
-    } catch (e) { toast('Kapatılamadı.'); }
+      toast('Notifications off.');
+    } catch (e) { toast('Couldn\'t turn them off.'); }
     refreshSettings();
   }
   $('#pushBtn').addEventListener('click', async () => { (await pushState()) === 'on' ? disablePush() : enablePush(); });
@@ -1985,16 +1986,16 @@ main .wrap { padding-bottom: calc(104px + env(safe-area-inset-bottom, 0px)); }
   $('#remindAt').addEventListener('change', async (e) => {
     const v = e.target.value; if (!/^\d{2}:\d{2}$/.test(v)) return;
     if (!getToken()) { showTokenCard(); return; }
-    try { const r = await api('POST', '/api/settings', { remindAt: v }); remindAt = r.settings.remindAt; e.target.value = remindAt; toast('Bildirim saati: ' + remindAt); refreshSettings({ settings: r.settings }); }
-    catch (err) { toast('Saat kaydedilemedi: ' + apiCopy(err.code)); e.target.value = remindAt; }
+    try { const r = await api('POST', '/api/settings', { remindAt: v }); remindAt = r.settings.remindAt; e.target.value = remindAt; toast('Reminder time: ' + remindAt); refreshSettings({ settings: r.settings }); }
+    catch (err) { toast('Couldn\'t save the time: ' + apiCopy(err.code)); e.target.value = remindAt; }
   });
-  function setAutoBtn(on) { const b = $('#autoBtn'); b.textContent = on ? 'Açık' : 'Kapalı'; b.setAttribute('aria-pressed', String(on)); b.classList.toggle('on', on); }
+  function setAutoBtn(on) { const b = $('#autoBtn'); b.textContent = on ? 'On' : 'Off'; b.setAttribute('aria-pressed', String(on)); b.classList.toggle('on', on); }
   $('#autoBtn').addEventListener('click', async () => {
     if (!getToken()) { showTokenCard(); return; }
     const b = $('#autoBtn'); const next = b.getAttribute('aria-pressed') !== 'true';
     b.disabled = true;
-    try { const r = await api('POST', '/api/settings', { autoWord: next }); setAutoBtn(r.settings.autoWord !== false); toast(r.settings.autoWord !== false ? 'Günün kelimesi açık.' : 'Günün kelimesi kapalı.'); }
-    catch (err) { toast('Ayar kaydedilemedi: ' + apiCopy(err.code)); }
+    try { const r = await api('POST', '/api/settings', { autoWord: next }); setAutoBtn(r.settings.autoWord !== false); toast(r.settings.autoWord !== false ? 'Word of the day on.' : 'Word of the day off.'); }
+    catch (err) { toast('Couldn\'t save the setting: ' + apiCopy(err.code)); }
     b.disabled = false;
   });
 
@@ -2003,28 +2004,28 @@ main .wrap { padding-bottom: calc(104px + env(safe-area-inset-bottom, 0px)); }
     const ps = await pushState();
     const btn = $('#pushBtn'), hint = $('#pushHint');
     $('#iosNotice').hidden = !(isIOS && !standalone);
-    if (ps === 'unsupported') { btn.hidden = true; hint.textContent = isIOS && !standalone ? 'iPhone\'da bildirim için uygulamayı ana ekrana eklemen gerekir.' : 'Bu tarayıcı bildirim desteklemiyor.'; }
-    else if (ps === 'denied') { btn.hidden = true; hint.textContent = 'Bildirim izni reddedilmiş; tarayıcı/uygulama ayarlarından aç.'; }
-    else { btn.hidden = false; btn.textContent = ps === 'on' ? 'Kapat' : 'Bildirimleri aç'; hint.textContent = (ps === 'on' ? 'Açık. ' : '') + 'Her gün ' + remindAt + ' saatinde tekrar edilecek kelimeleri hatırlatır.'; }
+    if (ps === 'unsupported') { btn.hidden = true; hint.textContent = isIOS && !standalone ? 'On iPhone, add the app to your home screen to get notifications.' : 'This browser doesn\'t support notifications.'; }
+    else if (ps === 'denied') { btn.hidden = true; hint.textContent = 'Notifications are blocked; allow them in your browser or app settings.'; }
+    else { btn.hidden = false; btn.textContent = ps === 'on' ? 'Turn off' : 'Turn on notifications'; hint.textContent = (ps === 'on' ? 'On. ' : '') + 'Every day at ' + remindAt + ' it reminds you of the words due for review.'; }
     $('#pushNudge').hidden = !(ps === 'off' && getToken() && !lsGet(NUDGE_KEY)) ;
     if (me && me.settings && Array.isArray(me.settings.langs)) {   // keep the phone and the server (word of the day) on the same languages
       let local = null; try { local = localStorage.getItem('kd.langs'); } catch (e) {}
       if (!local) setLangs(me.settings.langs, false);
       else if (me.settings.langs.join() !== LANGS.join()) api('POST', '/api/settings', { langs: LANGS }).catch(() => {});
     }
-    if (me && me.settings) { setAutoBtn(me.settings.autoWord !== false); if (me.settings.remindAt) { remindAt = me.settings.remindAt; $('#remindAt').value = remindAt; if (ps !== 'unsupported' && ps !== 'denied') hint.textContent = (ps === 'on' ? 'Açık. ' : '') + 'Her gün ' + remindAt + ' saatinde tekrar edilecek kelimeleri hatırlatır.'; } }
-    if (me && me.lastRemind && me.lastRemind.at) $('#lastRemind').textContent = 'Son gönderim: ' + fmtTime(me.lastRemind.at) + ' · ' + me.lastRemind.sent + ' bildirim';
+    if (me && me.settings) { setAutoBtn(me.settings.autoWord !== false); if (me.settings.remindAt) { remindAt = me.settings.remindAt; $('#remindAt').value = remindAt; if (ps !== 'unsupported' && ps !== 'denied') hint.textContent = (ps === 'on' ? 'On. ' : '') + 'Every day at ' + remindAt + ' it reminds you of the words due for review.'; } }
+    if (me && me.lastRemind && me.lastRemind.at) $('#lastRemind').textContent = 'Last sent: ' + fmtTime(me.lastRemind.at) + ' · ' + me.lastRemind.sent + ' notification' + (me.lastRemind.sent === 1 ? '' : 's');
   }
 
   // ---------- service worker ----------
   // Updates: look for a new version on start and every time the app comes back to the foreground
   // (an installed iPhone app resumes instead of reloading). A new version applies itself right away
-  // unless you're typing or in the middle of a review; then a "Yenile" prompt stays until tapped.
-  const APP_VERSION = 'kd-v14';
+  // unless you're typing or in the middle of a review; then a "Reload" prompt stays until tapped.
+  const APP_VERSION = 'kd-v15';
   if ('serviceWorker' in navigator) {
     let reloading = false;
     const busy = () => { const a = document.activeElement; return rev.active || !!(a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && a.value); };
-    const applyUpdate = () => { if (reloading) return; if (busy()) { toast('Yeni sürüm hazır', { label: 'Yenile', onClick: () => location.reload(), sticky: true }); return; } reloading = true; location.reload(); };
+    const applyUpdate = () => { if (reloading) return; if (busy()) { toast('New version ready', { label: 'Reload', onClick: () => location.reload(), sticky: true }); return; } reloading = true; location.reload(); };
     let hadController = !!navigator.serviceWorker.controller;   // first install takes control without replacing anything: no reload
     navigator.serviceWorker.addEventListener('controllerchange', () => { if (hadController) applyUpdate(); hadController = true; });
     window.addEventListener('load', () => {
@@ -2035,7 +2036,7 @@ main .wrap { padding-bottom: calc(104px + env(safe-area-inset-bottom, 0px)); }
       }).catch(() => {});
     });
   }
-  { const v = $('#appVersion'); if (v) v.textContent = 'Sürüm ' + APP_VERSION.replace('kd-v', ''); }
+  { const v = $('#appVersion'); if (v) v.textContent = 'Version ' + APP_VERSION.replace('kd-v', ''); }
 
   // ---------- boot ----------
   route();

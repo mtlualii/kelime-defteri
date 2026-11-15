@@ -32,13 +32,13 @@ export function shouldAutoAdd({ data, settings, lastAuto, tz, now = Date.now() }
 
 const fieldsFor = (langs) => [
   '"lang": "two-letter ISO 639-1 code of the word\'s language, e.g. en, de, ar",',
-  ' "langName": "Turkish name of that language, e.g. Arapça",',
+  ' "langName": "English name of that language, e.g. Arabic",',
   ' "source": "only when lang is not one of ' + langs.join(', ') + ': the word in its own script followed by the Latin spelling in parentheses, e.g. ممرّ (memer); otherwise empty",',
   ...langs.map((l) => ' "' + l + '": "' + LANG_EN[l] + ' equivalent in dictionary form' + (l === 'de' ? '; for a noun include its article, e.g. der Tisch' : '') + '",'),
   langs.includes('de') ? ' "plural": "for a German noun its plural with article; otherwise null",' : ' "plural": null,',
   ' "pos": "noun" | "verb" | "adjective" | "adverb" | "phrase" | "other",',
-  ' "note": "one short note in Turkish (at most 12 words) about usage or register; or null",',
-  ' "why": "in Turkish, at most 12 words: how this word relates to the learner\'s words",',
+  ' "note": "one short note in English (at most 12 words) about usage or register; or null",',
+  ' "why": "in English, at most 12 words: how this word relates to the learner\'s words",',
   ' "example": {' + langs.map((l, i) => '"' + l + '": "' + (i ? 'the same sentence in ' + LANG_EN[l].split(' (')[0] : 'one natural ' + LANG_EN[l].split(' (')[0] + ' sentence using the word') + '"').join(', ') + '}',
 ].join('\n');
 
@@ -50,7 +50,7 @@ export function autoWordPrompt(words, langs) {
   const counts = {};
   words.forEach((w) => { counts[w.lang] = (counts[w.lang] || 0) + 1; });
   return [
-    'You are a precise multilingual dictionary for a Turkish-speaking language learner.',
+    'You are a precise multilingual dictionary for a language learner. Write notes and explanations in English.',
     'These are the words the learner has saved so far (word [language] = meaning):',
     list.join('\n'),
     '',
@@ -87,7 +87,7 @@ export function autoDoc(r, words, today, nowISO, langs) {
     id: 'auto-' + today + '-' + Math.random().toString(36).slice(2, 8),
     term, lang, langName: str(r.langName), typed: term, source,
     ...vals, plural: str(r.plural), pos: str(r.pos) || 'other',
-    note: [why && ('Günün kelimesi: ' + why), str(r.note)].filter(Boolean).join(' · '),
+    note: [why && ('Word of the day: ' + why), str(r.note)].filter(Boolean).join(' · '),
     example: Object.fromEntries(langs.map((l) => [l, str(ex[l])])),
     createdAt: nowISO, updatedAt: nowISO,
     due: today, interval: 0, reps: 0, lapses: 0, ease: 2.5, status: 'new', auto: true,

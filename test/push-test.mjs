@@ -17,7 +17,7 @@ const clientPub = new Uint8Array(await crypto.subtle.exportKey('raw', ck.publicK
 const authSecret = crypto.getRandomValues(new Uint8Array(16));
 const subscription = { endpoint: 'https://web.push.apple.com/QW1lcmljYS9Mb3NfQW5nZWxlcw', expirationTime: null, keys: { p256dh: b64u(clientPub), auth: b64u(authSecret) } };
 
-const message = { title: 'Kelime Defteri', body: 'Günaydın! Bugün tekrar edilecek 6 kelimen var: ممرّ (memer), عتاب (itab), congregation…', url: '/#tekrar', tag: 'kd-2026-11-09' };
+const message = { title: 'Word Notebook', body: 'Good morning! 6 words to review today: ممرّ (memer), عتاب (itab), congregation…', url: '/#tekrar', tag: 'kd-2026-11-09' };
 const payload = await buildPushPayload({ data: message, options: { ttl: 21600, urgency: 'normal' } }, subscription, { subject: 'https://kelime-defteri.example.workers.dev', publicKey: vapidPub, privateKey: vapidPriv });
 
 // --- headers

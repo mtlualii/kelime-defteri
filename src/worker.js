@@ -3,7 +3,7 @@
 //   translate  → Anthropic API (claude-opus-5-5) returns the JSON the app asked for
 //   sync       → mirror of the phone's word list (backup + source for the morning push)
 //   subscribe  → Web Push subscriptions
-//   remind     → cron every 5 min; at the owner's chosen time (default 08:35, phone's time zone) sends "Günaydın! Bugün N kelimen var…"
+//   remind     → cron every 5 min; at the owner's chosen time (default 08:35, phone's time zone) sends "Good morning! N words to review today…"
 // All state lives in one Durable Object (SQLite-backed, free plan). VAPID keys are generated
 // on first use and kept there, so the only secrets the owner sets are APP_TOKEN and ANTHROPIC_API_KEY.
 
@@ -182,8 +182,8 @@ export class Store extends DurableObject {
       const short = endpoint.replace(/^https?:\/\//, '').slice(0, 48);
       if (!due.length && !force) { out.skipped++; out.results.push({ endpoint: short, today, due: 0, status: 'nothing_due' }); continue; }
       const message = {
-        title: 'Kelime Defteri',
-        body: (due.length ? reminderText(due) : 'Test bildirimi: bildirimler çalışıyor 🎉') + (daily ? '\n✨ Günün kelimesi: ' + daily.term + ' = ' + (daily.tr || daily.en || daily[(Object.keys(daily.example || {})[0])] || '') : ''),
+        title: 'Word Notebook',
+        body: (due.length ? reminderText(due) : 'Test notification: notifications work 🎉') + (daily ? '\n✨ Word of the day: ' + daily.term + ' = ' + ([daily.tr].concat(Object.keys(daily.example || {}).map((l) => daily[l])).find((v) => v && v !== daily.term) || '') : ''),
         url: '/#tekrar',
         tag: 'kd-' + today,
       };
@@ -234,11 +234,11 @@ async function callModel(env, prompt) {
 const SYSTEM = 'You are the translation engine behind a personal vocabulary app (English, German, Turkish; the input may be in any language). Reply with exactly the JSON the user asks for: no prose, no markdown, no code fences.';
 
 async function translate(req, env) {
-  if (!env.ANTHROPIC_API_KEY) return fail(503, 'no_api_key', 'ANTHROPIC_API_KEY Cloudflare\'de ayarlanmamış.');
+  if (!env.ANTHROPIC_API_KEY) return fail(503, 'no_api_key', 'ANTHROPIC_API_KEY is not set in Cloudflare.');
   const body = await readBody(req);
   const prompt = body && typeof body.prompt === 'string' ? body.prompt.trim() : '';
   if (!prompt) return fail(400, 'bad_request', 'prompt gerekli');
-  if (prompt.length > 20000) return fail(413, 'bad_request', 'prompt çok uzun');
+  if (prompt.length > 20000) return fail(413, 'bad_request', 'prompt too long');
 
   const client = new Anthropic({ apiKey: env.ANTHROPIC_API_KEY, baseURL: env.ANTHROPIC_BASE_URL || undefined, maxRetries: 1, timeout: 90_000 });
   let res;
@@ -254,16 +254,16 @@ async function translate(req, env) {
     });
   } catch (e) {
     console.error('anthropic error', e && e.constructor && e.constructor.name, e && e.status, e && e.message);
-    if (e instanceof Anthropic.RateLimitError) return fail(429, 'rate_limited', 'Çok sık istek gitti.');
-    if (e instanceof Anthropic.AuthenticationError || e instanceof Anthropic.PermissionDeniedError) return fail(502, 'bad_api_key', 'Anthropic API anahtarı geçersiz.');
-    if (e instanceof Anthropic.APIConnectionError) return fail(502, 'upstream', 'Anthropic API\'ye ulaşılamadı.');
-    if (e instanceof Anthropic.APIError) return fail(502, 'upstream', `Anthropic API hatası (${e.status || '?'}): ${e.message}`);
+    if (e instanceof Anthropic.RateLimitError) return fail(429, 'rate_limited', 'Too many requests.');
+    if (e instanceof Anthropic.AuthenticationError || e instanceof Anthropic.PermissionDeniedError) return fail(502, 'bad_api_key', 'The Anthropic API key is invalid.');
+    if (e instanceof Anthropic.APIConnectionError) return fail(502, 'upstream', 'Could not reach the Anthropic API.');
+    if (e instanceof Anthropic.APIError) return fail(502, 'upstream', `Anthropic API error (${e.status || '?'}): ${e.message}`);
     throw e;
   }
-  if (res.stop_reason === 'refusal') return fail(422, 'refused', 'Bu girdi çevrilemedi.');
+  if (res.stop_reason === 'refusal') return fail(422, 'refused', 'This input could not be translated.');
   const text = (res.content || []).filter((b) => b.type === 'text').map((b) => b.text).join('\n');
   const result = parseJSON(text);
-  if (result === undefined) return fail(502, 'invalid_json', 'Çeviri okunamadı.');
+  if (result === undefined) return fail(502, 'invalid_json', 'Could not read the translation.');
   return json({ result, model: res.model, usage: res.usage ? { input: res.usage.input_tokens, output: res.usage.output_tokens } : undefined });
 }
 
@@ -277,8 +277,8 @@ async function api(req, env, url) {
   }
 
   const a = auth(req, env);
-  if (a === 'setup') return fail(503, 'setup', 'Sunucuda APP_TOKEN ayarlanmamış. Cloudflare → Worker → Settings → Variables and Secrets.');
-  if (a !== 'ok') return fail(401, 'unauthorized', 'Erişim şifresi yanlış.');
+  if (a === 'setup') return fail(503, 'setup', 'APP_TOKEN is not set on the server. Cloudflare → Worker → Settings → Variables and Secrets.');
+  if (a !== 'ok') return fail(401, 'unauthorized', 'Wrong access password.');
 
   const s = store(env);
   if (path === '/api/me' && method === 'GET') {
@@ -290,7 +290,7 @@ async function api(req, env, url) {
   if (path === '/api/sync' && method === 'POST') {
     const body = await readBody(req);
     if (!body || !Array.isArray(body.words)) return fail(400, 'bad_request', 'words gerekli');
-    if (JSON.stringify(body).length > 4_000_000) return fail(413, 'too_large', 'Veri çok büyük');
+    if (JSON.stringify(body).length > 4_000_000) return fail(413, 'too_large', 'Data too large');
     return json(await s.putData(body));
   }
   if (path === '/api/sync' && method === 'DELETE') { await s.wipe(); return json({ ok: true }); }
@@ -305,13 +305,13 @@ async function api(req, env, url) {
   }
   if (path === '/api/auto-word' && method === 'POST') {
     try { return json(await s.autoWord({ force: url.searchParams.get('force') === '1' })); }
-    catch (e) { console.error('auto-word error', e && e.message); return fail(502, 'upstream', 'Günün kelimesi üretilemedi.'); }
+    catch (e) { console.error('auto-word error', e && e.message); return fail(502, 'upstream', 'Could not create the word of the day.'); }
   }
   if (path === '/api/subscribe' && method === 'POST') {
     const body = await readBody(req);
     const sub = body && body.subscription;
     if (!sub || typeof sub.endpoint !== 'string' || !sub.keys || !sub.keys.p256dh || !sub.keys.auth) return fail(400, 'bad_request', 'subscription gerekli');
-    if (!/^https:\/\//.test(sub.endpoint)) return fail(400, 'bad_request', 'endpoint https olmalı');
+    if (!/^https:\/\//.test(sub.endpoint)) return fail(400, 'bad_request', 'endpoint must be https');
     const n = await s.addSub({ endpoint: sub.endpoint, expirationTime: sub.expirationTime ?? null, keys: { p256dh: sub.keys.p256dh, auth: sub.keys.auth } }, { tz: typeof body.tz === 'string' ? body.tz : '', origin: url.origin, ua: req.headers.get('user-agent') || '' });
     return json({ ok: true, subs: n });
   }
@@ -323,7 +323,7 @@ async function api(req, env, url) {
   if (path === '/api/remind' && method === 'GET') return json(await s.remind({ dry: true, force: url.searchParams.get('force') === '1' }));
   if (path === '/api/remind' && method === 'POST') return json(await s.remind({ force: url.searchParams.get('force') === '1' }));
   if (path === '/api/test-push' && method === 'POST') return json(await s.remind({ force: true }));
-  return fail(404, 'not_found', 'Böyle bir uç yok');
+  return fail(404, 'not_found', 'No such endpoint');
 }
 
 export default {

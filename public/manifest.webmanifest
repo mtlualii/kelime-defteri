@@ -1,8 +1,8 @@
 {
-  "name": "Kelime Defteri",
-  "short_name": "Kelime",
-  "description": "Bilmediğin kelimeleri kaydet; İngilizce, Almanca ve Türkçe karşılıklarıyla aralıklı tekrar et.",
-  "lang": "tr",
+  "name": "Word Notebook",
+  "short_name": "Words",
+  "description": "Save the words you don't know in any language and review them with spaced repetition.",
+  "lang": "en",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",

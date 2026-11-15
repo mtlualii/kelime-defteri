@@ -31,7 +31,7 @@ await api('POST', '/api/subscribe', { subscription: fake, tz: 'Europe/Istanbul' 
 await api('POST', '/api/tick?reset=1&at=' + encodeURIComponent(new Date().toISOString().slice(0, 10) + 'T18:00:00Z'));
 r = await api('GET', '/api/me');
 assert.equal(r.json.lastRemind.auto.added, true, 'scheduled run added the word');
-assert.match(r.json.lastRemind.results[0].body, /Günün kelimesi: castigate = şiddetle kınamak/);
+assert.match(r.json.lastRemind.results[0].body, /Word of the day: castigate = şiddetle kınamak/);
 console.log('push body:', JSON.stringify(r.json.lastRemind.results[0].body));
 await api('DELETE', '/api/subscribe', { endpoint: fake.endpoint });
 console.log('autoword scheduled OK');
