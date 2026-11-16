@@ -7,7 +7,7 @@ import path from 'node:path';
 const out = path.resolve(process.argv[2] || 'public/icons');
 fs.mkdirSync(out, { recursive: true });
 
-function page(size, { pad = 0, bg = '#0B6B63', fg = '#FFFFFF', radius = 0.22, text = 'Ke', transparent = false } = {}) {
+function page(size, { pad = 0, bg = '#0B6B63', fg = '#FFFFFF', radius = 0.22, text = 'W', transparent = false } = {}) {
   const inner = size - pad * 2;
   return `<!doctype html><html><head>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,700&display=swap">
@@ -32,6 +32,6 @@ await shot('icon-512.png', 512);
 await shot('icon-192.png', 192);
 await shot('apple-touch-icon.png', 180, { radius: 0 });          // iOS rounds the corners itself
 await shot('maskable-512.png', 512, { pad: 0, radius: 0 });       // full-bleed; OS applies its mask
-await shot('badge-96.png', 96, { transparent: true, text: 'K' }); // monochrome status-bar badge
+await shot('badge-96.png', 96, { transparent: true, text: 'W' }); // monochrome status-bar badge
 await browser.close();
 console.log('icons written to', out, fs.readdirSync(out));
