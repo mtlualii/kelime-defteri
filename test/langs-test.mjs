@@ -2,7 +2,7 @@ import { createRequire } from 'node:module';
 import assert from 'node:assert/strict';
 const { chromium } = createRequire(import.meta.url)('/opt/node-tools/node_modules/playwright');
 const pick = async (pg, l) => { if (!(await pg.$eval('#langDD', (d) => d.open))) await pg.click('#langDD > summary'); await pg.click('#langToggles button[data-l="' + l + '"]'); };
-await fetch('http://127.0.0.1:8787/api/settings', { method: 'POST', headers: { authorization: 'Bearer test-sifre', 'content-type': 'application/json' }, body: JSON.stringify({ langs: ['en', 'de', 'tr'] }) });   // start from the defaults
+await fetch('http://127.0.0.1:8787/api/settings', { method: 'POST', headers: { authorization: 'Bearer test-sifre', 'content-type': 'application/json' }, body: JSON.stringify({ langs: ['de', 'en', 'tr'] }) });   // start from the defaults
 const b = await chromium.launch(); const errs = [];
 const ctx = await b.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, locale: 'tr-TR' });
 const p = await ctx.newPage(); p.on('pageerror', (e) => errs.push(e.message));
@@ -32,7 +32,7 @@ const asks = await p.$$eval('#writeBox input', (xs) => xs.map((x) => x.dataset.l
 await p.goto('http://127.0.0.1:8787/#ayarlar'); await pick(p, 'en'); await pick(p, 'tr');
 assert.equal(await p.textContent('.brand small'), 'TR');
 await pick(p, 'de'); await pick(p, 'en');
-assert.equal(await p.textContent('.brand small'), 'EN · DE · TR');
+assert.equal(await p.textContent('.brand small'), 'DE · EN · TR');
 await b.close(); if (errs.length) { console.log(errs); process.exit(1); } console.log('langs OK');
 // pick Spanish: new words get it, old words can be completed
 {
@@ -42,7 +42,7 @@ await b.close(); if (errs.length) { console.log(errs); process.exit(1); } consol
   await q.goto('http://127.0.0.1:8787/#ayarlar', { waitUntil: 'networkidle' });
   assert.equal(await q.locator('#langToggles button').count(), 12, '12 languages offered');
   await pick(q, 'es');
-  assert.equal(await q.textContent('.brand small'), 'EN · ES · DE · TR');
+  assert.equal(await q.textContent('.brand small'), 'DE · EN · ES · TR');
   assert.equal(await q.isVisible('#fillBtn'), true, 'fill button offered');
   await q.click('.sethead h2'); assert.equal(await q.$eval('#langDD', (d) => d.open), false, 'outside tap closes the menu');
   await q.click('#langDD > summary'); await q.screenshot({ path: 'test/out/langs-dropdown.png' }); await q.click('.sethead h2');
@@ -57,7 +57,7 @@ await b.close(); if (errs.length) { console.log(errs); process.exit(1); } consol
   await q.click('#saveBtn'); await q.waitForTimeout(500);
   const saved = await q.evaluate(() => JSON.parse(localStorage.getItem('kd.data')).words.find((w) => w.term === 'die Gelassenheit')); assert.equal(saved.es, 'es:serenity'); assert.ok(saved.example.es);
   const me = await (await fetch('http://127.0.0.1:8787/api/me', { headers: { authorization: 'Bearer test-sifre' } })).json();
-  assert.deepEqual(me.settings.langs, ['en', 'es', 'de', 'tr'], 'server knows the languages');
+  assert.deepEqual(me.settings.langs, ['de', 'en', 'es', 'tr'], 'server knows the languages');
   // reset asks first
   await q.goto('http://127.0.0.1:8787/#ayarlar'); await q.click('#resetBtn');
   assert.equal(await q.isVisible('#resetAsk'), true, 'asks before resetting');

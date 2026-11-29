@@ -678,13 +678,13 @@ main .wrap { padding-bottom: calc(104px + env(safe-area-inset-bottom, 0px)); }
   'use strict';
   const $ = (s) => document.querySelector(s);
   // Translation languages: the 10 most spoken languages plus German and Turkish. The phone shows the ones picked in Settings.
-  const ALL_LANGS = ['en', 'zh', 'hi', 'es', 'ar', 'fr', 'bn', 'pt', 'ru', 'id', 'de', 'tr'];
+  const ALL_LANGS = ['de', 'en', 'zh', 'hi', 'es', 'ar', 'fr', 'bn', 'pt', 'ru', 'id', 'tr'];   // German first: shown first everywhere
   const LANG_NAME = { en: 'English', zh: 'Chinese', hi: 'Hindi', es: 'Spanish', ar: 'Arabic', fr: 'French', bn: 'Bengali', pt: 'Portuguese', ru: 'Russian', id: 'Indonesian', de: 'German', tr: 'Turkish', fa: 'Persian', it: 'Italian', nl: 'Dutch', ja: 'Japanese', ko: 'Korean' };
   const LANG_EN = { en: 'English', zh: 'Mandarin Chinese (simplified characters, then pinyin in parentheses)', hi: 'Hindi (Devanagari, then Latin transliteration in parentheses)', es: 'Spanish', ar: 'Arabic (Arabic script, then Latin transliteration in parentheses)', fr: 'French', bn: 'Bengali (Bengali script, then Latin transliteration in parentheses)', pt: 'Portuguese', ru: 'Russian (Cyrillic, then Latin transliteration in parentheses)', id: 'Indonesian', de: 'German', tr: 'Turkish' };
   function loadLangs() {
     let v = null; try { v = JSON.parse(localStorage.getItem('kd.langs') || 'null'); } catch (e) {}
     v = Array.isArray(v) ? ALL_LANGS.filter((l) => v.includes(l)) : [];
-    return v.length ? v : ['en', 'de', 'tr'];
+    return v.length ? v : ['de', 'en', 'tr'];
   }
   let LANGS = loadLangs();                                   // the picked translation languages, in catalogue order
   const HOME = () => LANGS.includes('tr') ? 'tr' : LANGS[0];   // the language meanings are asked in
@@ -1282,7 +1282,8 @@ main .wrap { padding-bottom: calc(104px + env(safe-area-inset-bottom, 0px)); }
       const interval = hardInterval(w);
       patch = { reps: Math.max(1, w.reps || 0), interval, due: addDays(today, interval), status: 'learning', lastReview: today, lastResult: 'hard' };
     } else {
-      patch = { reps: 0, interval: 0, due: today, lapses: (w.lapses || 0) + 1, status: 'learning', lastReview: today, lastResult: 'miss' };
+      // didn't know: start over as if just added (whatever it reached before), and ask again tomorrow
+      patch = { reps: 0, interval: 0, ease: 2.5, due: addDays(today, 1), lapses: (w.lapses || 0) + 1, status: 'learning', lastReview: today, lastResult: 'miss' };
     }
     rev.writing = true;
     try {
@@ -1297,7 +1298,7 @@ main .wrap { padding-bottom: calc(104px + env(safe-area-inset-bottom, 0px)); }
   function advance(passed) {
     const id = rev.queue[rev.idx];
     rev.queue.splice(rev.idx, 1);
-    if (passed) rev.done++; else { rev.missed++; rev.queue.push(id); }   // a missed word comes back at the end
+    rev.done++; if (!passed) rev.missed++;   // a missed word is not asked again today; it comes back tomorrow
     rev.revealed = false; rev.result = null; rev.checking = false; rev.fallbackNote = '';
     if (rev.idx >= rev.queue.length) rev.idx = 0;
     renderReview();
@@ -1351,7 +1352,7 @@ main .wrap { padding-bottom: calc(104px + env(safe-area-inset-bottom, 0px)); }
     if (!rev.queue.length) {
       rev.active = false;
       el.innerHTML = '<div class="card stack"><div><h2 class="title">Done!</h2>' +
-        '<p class="hint">You reviewed ' + rev.total + (rev.total === 1 ? ' word' : ' words') + (rev.missed ? ' and got stuck ' + rev.missed + (rev.missed === 1 ? ' time' : ' times') + '; those come back tomorrow.' : ' and knew them all the first time.') +
+        '<p class="hint">You reviewed ' + rev.total + (rev.total === 1 ? ' word' : ' words') + (rev.missed ? ' and didn\'t know ' + rev.missed + '; ' + (rev.missed === 1 ? 'it starts over and comes' : 'they start over and come') + ' back tomorrow.' : ' and knew them all the first time.') +
         (sd ? ' Streak: ' + sd + (sd === 1 ? ' day.' : ' days.') : '') + (tomorrow ? ' ' + tomorrow + (tomorrow === 1 ? ' word' : ' words') + ' tomorrow.' : '') + '</p></div>' +
         '<div class="btnrow"><button class="btn" type="button" id="toAdd">Add a new word</button><button class="btn primary" type="button" id="again">' + (dueWords().length ? 'Continue with the rest' : 'See the list') + '</button></div></div>';
       $('#toAdd').addEventListener('click', () => { location.hash = '#ekle'; });
@@ -1406,7 +1407,7 @@ main .wrap { padding-bottom: calc(104px + env(safe-area-inset-bottom, 0px)); }
       const cls = (g, base) => base + (sug && sug !== g ? ' dim' : '');
       html += '<div class="answer">' + rows + (exs ? '<div class="exs">' + exs + '</div>' : '') + (w.note ? '<p class="hint">' + esc(w.note) + '</p>' : '') + (rev.fallbackNote && r && r.kind === 'write' ? '<p class="hint">' + esc(rev.fallbackNote) + '</p>' : '') + '</div>' +
         '<div class="grade">' +
-          '<button class="' + cls('miss', 'btn bad') + '" type="button" id="missBtn">Didn\'t know<small>again soon</small></button>' +
+          '<button class="' + cls('miss', 'btn bad') + '" type="button" id="missBtn">Didn\'t know<small>tomorrow</small></button>' +
           '<button class="' + cls('hard', 'btn hard') + '" type="button" id="hardBtn">Hard<small>in ' + hardInterval(w) + (hardInterval(w) === 1 ? ' day' : ' days') + '</small></button>' +
           '<button class="' + cls('ok', 'btn primary') + '" type="button" id="okBtn">Knew it<small>in ' + nextInterval(w) + (nextInterval(w) === 1 ? ' day' : ' days') + '</small></button>' +
         '</div>' + (sug ? '<p class="hint" style="text-align:center">You can also press 1 · 2 · 3</p>' : '');
@@ -2021,7 +2022,7 @@ main .wrap { padding-bottom: calc(104px + env(safe-area-inset-bottom, 0px)); }
   // Updates: look for a new version on start and every time the app comes back to the foreground
   // (an installed iPhone app resumes instead of reloading). A new version applies itself right away
   // unless you're typing or in the middle of a review; then a "Reload" prompt stays until tapped.
-  const APP_VERSION = 'kd-v16';
+  const APP_VERSION = 'kd-v17';
   if ('serviceWorker' in navigator) {
     let reloading = false;
     const busy = () => { const a = document.activeElement; return rev.active || !!(a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && a.value); };

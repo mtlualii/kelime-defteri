@@ -2,9 +2,9 @@
 // related to the words already in the notebook. Pure helpers, unit tested in Node.
 import { todayIn } from './remind.js';
 
-export const ALL_LANGS = ['en', 'zh', 'hi', 'es', 'ar', 'fr', 'bn', 'pt', 'ru', 'id', 'de', 'tr'];
+export const ALL_LANGS = ['de', 'en', 'zh', 'hi', 'es', 'ar', 'fr', 'bn', 'pt', 'ru', 'id', 'tr'];
 const LANG_EN = { en: 'English', zh: 'Mandarin Chinese (simplified characters, then pinyin in parentheses)', hi: 'Hindi (Devanagari, then Latin transliteration in parentheses)', es: 'Spanish', ar: 'Arabic (Arabic script, then Latin transliteration in parentheses)', fr: 'French', bn: 'Bengali (Bengali script, then Latin transliteration in parentheses)', pt: 'Portuguese', ru: 'Russian (Cyrillic, then Latin transliteration in parentheses)', id: 'Indonesian', de: 'German', tr: 'Turkish' };
-export const DEFAULT_LANGS = ['en', 'de', 'tr'];
+export const DEFAULT_LANGS = ['de', 'en', 'tr'];
 const pickLangs = (langs) => { const v = ALL_LANGS.filter((l) => (langs || []).includes(l)); return v.length ? v : DEFAULT_LANGS; };
 const str = (v) => (v === null || v === undefined || v === 'null') ? '' : String(v).trim();
 
