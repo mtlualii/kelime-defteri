@@ -12,7 +12,7 @@ import Anthropic from '@anthropic-ai/sdk';
 import { buildPushPayload } from '@block65/webcrypto-web-push';
 import { todayIn, timeIn, remindDue, validTime, dueWords, reminderText } from './remind.js';
 import { parseJSON } from './util.js';
-import { shouldAutoAdd, autoWordPrompt, autoDoc, mergeData, ALL_LANGS, DEFAULT_LANGS } from './autoword.js';
+import { shouldAutoAdd, autoWordPrompt, autoDoc, pickSeed, mergeData, ALL_LANGS, DEFAULT_LANGS } from './autoword.js';
 
 const JSON_HEADERS = { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' };
 const json = (obj, status = 200) => new Response(JSON.stringify(obj), { status, headers: JSON_HEADERS });
@@ -68,12 +68,16 @@ export class Store extends DurableObject {
     tz = tz || (subs[0] && subs[0].tz) || 'Europe/Istanbul';
     const decision = shouldAutoAdd({ data, settings: force ? {} : settings, lastAuto: force ? null : await this.ctx.storage.get('lastAuto'), tz, now });
     if (!decision.add && !(force && decision.reason !== 'no_words')) return { added: false, reason: decision.reason };
-    let doc = null;
+    const recent = (await this.ctx.storage.get('autoSeeds')) || [];
+    let doc = null, seed = null;
     for (let attempt = 0; attempt < 2 && !doc; attempt++) {
-      const r = await callModel(this.env, autoWordPrompt(data.words, settings.langs));
-      doc = autoDoc(r, data.words, decision.today, new Date(now).toISOString(), settings.langs);
+      seed = pickSeed(data.words, recent);
+      const r = await callModel(this.env, autoWordPrompt(data.words, settings.langs, seed));
+      doc = autoDoc(r, data.words, decision.today, new Date(now).toISOString(), settings.langs, seed);
     }
     if (!doc) return { added: false, reason: 'no_usable_word' };
+    // remember the last few starting words so the next days start somewhere else
+    await this.ctx.storage.put('autoSeeds', [String(seed.term || seed.typed).toLocaleLowerCase('tr-TR'), ...recent].slice(0, 10));
     const fresh = await this.getData();   // re-read: a sync may have landed while the model was thinking
     fresh.words = [doc, ...(fresh.words || [])];
     fresh.syncedAt = new Date().toISOString();

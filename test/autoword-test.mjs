@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { shouldAutoAdd, addedNothingOn, dayBefore, autoDoc, mergeData, autoWordPrompt } from '../src/autoword.js';
+import { shouldAutoAdd, addedNothingOn, dayBefore, autoDoc, mergeData, autoWordPrompt, pickSeed } from '../src/autoword.js';
 const tz = 'Europe/Istanbul';
 const now = Date.parse('2026-11-14T05:35:00Z');   // 08:35 Istanbul, Nov 14
 assert.equal(dayBefore('2026-11-01'), '2026-10-31');
@@ -35,3 +35,20 @@ assert.equal(es.term, 'reprochar'); assert.equal(es.es, 'reprochar'); assert.dee
 assert.equal(autoDoc({ lang: 'en', en: 'x', tr: 'y' }, [], 't', 'n', ['en', 'es', 'tr']), null, 'missing es rejected');
 assert.match(autoWordPrompt(data.words, ['en', 'zh']), /Target languages: en, zh/);
 console.log('autoword langs OK');
+// random starting word: own words only, skips recent seeds, prompt centres on it
+{
+  const ws = [w({ term: 'Gabel', lang: 'de' }), w({ term: 'ephemeral' }), w({ term: 'serendipity', auto: true })];
+  const seen = new Set();
+  for (let i = 0; i < 50; i++) seen.add(pickSeed(ws).term);
+  assert.deepEqual([...seen].sort(), ['Gabel', 'ephemeral'], 'auto words are never seeds');
+  assert.equal(pickSeed(ws, ['gabel']).term, 'ephemeral', 'recent seed skipped');
+  assert.equal(pickSeed(ws, ['gabel', 'ephemeral'], () => 0).term, 'Gabel', 'all recent → any own word');
+  assert.equal(pickSeed([w({ term: 'only', auto: true })]).term, 'only', 'falls back to auto words');
+  assert.equal(pickSeed([]), null);
+  const p = autoWordPrompt(ws, ['de', 'en', 'tr'], ws[0]);
+  assert.match(p, /starting word, picked at random from the learner's notebook: Gabel \[de\]/);
+  assert.match(p, /same language as the starting word \(de\)/);
+  const d2 = autoDoc({ lang: 'de', de: 'der Löffel', en: 'spoon', tr: 'kaşık', why: 'cutlery like a fork' }, ws, 't', 'n', ['de', 'en', 'tr'], ws[0]);
+  assert.match(d2.note, /^Word of the day \(from “Gabel”\): cutlery/);
+  console.log('autoword seed OK');
+}

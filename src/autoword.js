@@ -1,5 +1,5 @@
 // "Word of the day": when the owner added no word yesterday, the morning run adds one new word
-// related to the words already in the notebook. Pure helpers, unit tested in Node.
+// close to one saved word picked at random. Pure helpers, unit tested in Node.
 import { todayIn } from './remind.js';
 
 export const ALL_LANGS = ['de', 'en', 'zh', 'hi', 'es', 'ar', 'fr', 'bn', 'pt', 'ru', 'id', 'tr'];
@@ -43,22 +43,42 @@ const fieldsFor = (langs) => [
 ].join('\n');
 
 
-/** Prompt asking for one new word that fits the notebook's themes, languages and level. */
-export function autoWordPrompt(words, langs) {
+const seedKey = (w) => str(w.term || w.typed).toLocaleLowerCase('tr-TR');
+
+/**
+ * Picks one of the owner's own saved words at random as today's starting point, so the word of the
+ * day wanders across the notebook instead of drifting to its overall (often abstract) theme.
+ * Auto-added words are never seeds; seeds used recently are skipped while others remain.
+ */
+export function pickSeed(words, recent = [], rand = Math.random) {
+  const own = (words || []).filter((w) => w && !w.auto && seedKey(w));
+  const pool = own.length ? own : (words || []).filter((w) => w && seedKey(w));
+  if (!pool.length) return null;
+  const skip = new Set((recent || []).map((t) => String(t).toLocaleLowerCase('tr-TR')));
+  const fresh = pool.filter((w) => !skip.has(seedKey(w)));
+  const from = fresh.length ? fresh : pool;
+  return from[Math.floor(rand() * from.length) % from.length];
+}
+
+/** Prompt asking for one new word close to `seed` (one saved word), not to the notebook as a whole. */
+export function autoWordPrompt(words, langs, seed) {
   langs = pickLangs(langs);
-  const list = words.slice(0, 300).map((w) => '- ' + str(w.term || w.typed) + ' [' + str(w.lang) + '] = ' + str(w.en || w.tr || w[langs.find((l) => w[l])]));
-  const counts = {};
-  words.forEach((w) => { counts[w.lang] = (counts[w.lang] || 0) + 1; });
+  const line = (w) => str(w.term || w.typed) + ' [' + str(w.lang) + '] = ' + str(w.en || w.tr || w[langs.find((l) => w[l])]);
+  const list = words.slice(0, 300).map((w) => '- ' + line(w));
+  seed = seed || pickSeed(words);
   return [
     'You are a precise multilingual dictionary for a language learner. Write notes and explanations in English.',
-    'These are the words the learner has saved so far (word [language] = meaning):',
-    list.join('\n'),
+    'Today\'s starting word, picked at random from the learner\'s notebook: ' + (seed ? line(seed) : '(none)'),
     '',
-    'Pick ONE new word for them to learn today. It must be related to the saved words as a whole: same themes, same register and difficulty, and in one of the languages they save words in (counts: ' + JSON.stringify(counts) + '; choose the language in roughly that proportion).',
-    'It must NOT be any saved word, a form of one, or a translation of one. Prefer a genuinely useful word an educated reader meets.',
+    'Pick ONE new word for them to learn today that is close to that starting word: the same topic or everyday situation, a word that often appears next to it, or a near neighbour in meaning. Stay with the starting word\'s own subject; do not drift to abstract or philosophical concepts unless the starting word itself is one.',
+    'Use the same language as the starting word (' + str(seed && seed.lang) + ') and a similar level of difficulty.',
+    '',
+    'For reference only, so you do not repeat them, these are all the words they have saved (word [language] = meaning):',
+    list.join('\n'),
+    'The new word must NOT be any saved word, a form of one, or a translation of one. Prefer a genuinely useful word.',
     '',
     'Reply with ONLY one JSON object and no other text, with exactly these keys:',
-    '{' + fieldsFor(langs) + '}',
+    '{' + fieldsFor(langs).replace('how this word relates to the learner\'s words', 'how this word relates to the starting word') + '}',
     '',
     'Target languages: ' + langs.join(', ') + '. Rules: every target language field must be filled. Use natural, modern wording.',
   ].join('\n');
@@ -67,7 +87,7 @@ export function autoWordPrompt(words, langs) {
 const norm = (s) => str(s).toLocaleLowerCase('tr-TR').replace(/^(der|die|das|to|the|a|an)\s+/, '').replace(/\s*\(.*\)\s*$/, '');
 
 /** Turns the model's JSON into a word document like the app saves. Returns null when unusable or a duplicate. */
-export function autoDoc(r, words, today, nowISO, langs) {
+export function autoDoc(r, words, today, nowISO, langs, seed) {
   langs = pickLangs(langs);
   if (!r || typeof r !== 'object') return null;
   const lang = str(r.lang).toLowerCase().slice(0, 3) || 'en';
@@ -87,7 +107,7 @@ export function autoDoc(r, words, today, nowISO, langs) {
     id: 'auto-' + today + '-' + Math.random().toString(36).slice(2, 8),
     term, lang, langName: str(r.langName), typed: term, source,
     ...vals, plural: str(r.plural), pos: str(r.pos) || 'other',
-    note: [why && ('Word of the day: ' + why), str(r.note)].filter(Boolean).join(' · '),
+    note: [why && ('Word of the day' + (seed ? ' (from \u201c' + str(seed.term || seed.typed) + '\u201d)' : '') + ': ' + why), str(r.note)].filter(Boolean).join(' · '),
     example: Object.fromEntries(langs.map((l) => [l, str(ex[l])])),
     createdAt: nowISO, updatedAt: nowISO,
     due: today, interval: 0, reps: 0, lapses: 0, ease: 2.5, status: 'new', auto: true,
