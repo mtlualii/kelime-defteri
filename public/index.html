@@ -155,7 +155,6 @@ input[type="checkbox"] { width: 20px; height: 20px; accent-color: var(--accent);
 .btn.ghost { background: transparent; }
 .btn.danger { color: var(--danger); }
 .btn.bad { background: var(--danger-soft); color: var(--danger); border-color: transparent; }
-.btn.hard { background: var(--warn-soft); color: var(--warn); border-color: transparent; }
 .btn.small { font-size: 14px; padding: 8px 12px; }
 .btn:disabled { opacity: .55; cursor: default; }
 .btn.block { width: 100%; }
@@ -275,7 +274,7 @@ input[type="checkbox"] { width: 20px; height: 20px; accent-color: var(--accent);
 .rcard .arow.ok .you { color: var(--ok); }
 .rcard .arow.no .you { color: var(--danger); }
 .typebox input { font-family: var(--font-display); font-size: 20px; font-weight: 500; padding: 12px 14px; }
-.grade { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
+.grade { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .grade .btn { display: grid; gap: 2px; padding: 12px 6px; }
 .grade .btn small { font-weight: 500; font-size: 12px; opacity: .8; }
 .grade .btn.dim { opacity: .6; }
@@ -699,7 +698,7 @@ main .wrap { padding-bottom: calc(104px + env(safe-area-inset-bottom, 0px)); }
     db: null, sample: null, downloads: null, sampleOff: false,
     words: [],          // from db, newest first
     local: [],          // fallback when db is unavailable (lost on reload)
-    days: {},           // date -> {reviewed, ok, hard, miss, added}
+    days: {},           // date -> {reviewed, ok, miss, added} (older days may also have 'hard')
     lang: 'auto', filter: 'all', hardOnly: false, sort: 'stage', q: '',
     draft: null, bulk: null, busy: false, bulkMode: false,
   };
@@ -1246,7 +1245,7 @@ main .wrap { padding-bottom: calc(104px + env(safe-area-inset-bottom, 0px)); }
       if (!rev.active || rev.queue[rev.idx] !== id) return;   // moved on meanwhile
     }
     const right = rows.filter((r) => r.ok).length;
-    rev.result = { kind: 'write', rows, ok: right === rows.length, sug: right === rows.length ? 'ok' : right ? 'hard' : 'miss' };
+    rev.result = { kind: 'write', rows, ok: right === rows.length, sug: right === rows.length ? 'ok' : 'miss' };
     rev.revealed = true; renderReview();
   }
 
@@ -1268,9 +1267,8 @@ main .wrap { padding-bottom: calc(104px + env(safe-area-inset-bottom, 0px)); }
     renderReview();
   }
   function nextInterval(w) { return LADDER[Math.min(w.reps || 0, LADDER.length - 1)]; }
-  function hardInterval(w) { return Math.max(1, Math.round((w.interval || 0) * 0.6)); }
 
-  async function grade(id, g) {   // g: 'ok' | 'hard' | 'miss'
+  async function grade(id, g) {   // g: 'ok' | 'miss'
     if (rev.writing) return;
     const w = wordById(id); if (!w) { advance(true); return; }
     const today = todayISO();
@@ -1278,9 +1276,6 @@ main .wrap { padding-bottom: calc(104px + env(safe-area-inset-bottom, 0px)); }
     if (g === 'ok') {
       const interval = nextInterval(w); const reps = (w.reps || 0) + 1;
       patch = { reps, interval, due: addDays(today, interval), status: interval >= 30 ? 'known' : 'review', lastReview: today, lastResult: 'ok' };
-    } else if (g === 'hard') {
-      const interval = hardInterval(w);
-      patch = { reps: Math.max(1, w.reps || 0), interval, due: addDays(today, interval), status: 'learning', lastReview: today, lastResult: 'hard' };
     } else {
       // didn't know: start over as if just added (whatever it reached before), and ask again tomorrow
       patch = { reps: 0, interval: 0, ease: 2.5, due: addDays(today, 1), lapses: (w.lapses || 0) + 1, status: 'learning', lastReview: today, lastResult: 'miss' };
@@ -1408,16 +1403,14 @@ main .wrap { padding-bottom: calc(104px + env(safe-area-inset-bottom, 0px)); }
       html += '<div class="answer">' + rows + (exs ? '<div class="exs">' + exs + '</div>' : '') + (w.note ? '<p class="hint">' + esc(w.note) + '</p>' : '') + (rev.fallbackNote && r && r.kind === 'write' ? '<p class="hint">' + esc(rev.fallbackNote) + '</p>' : '') + '</div>' +
         '<div class="grade">' +
           '<button class="' + cls('miss', 'btn bad') + '" type="button" id="missBtn">Didn\'t know<small>tomorrow</small></button>' +
-          '<button class="' + cls('hard', 'btn hard') + '" type="button" id="hardBtn">Hard<small>in ' + hardInterval(w) + (hardInterval(w) === 1 ? ' day' : ' days') + '</small></button>' +
           '<button class="' + cls('ok', 'btn primary') + '" type="button" id="okBtn">Knew it<small>in ' + nextInterval(w) + (nextInterval(w) === 1 ? ' day' : ' days') + '</small></button>' +
-        '</div>' + (sug ? '<p class="hint" style="text-align:center">You can also press 1 · 2 · 3</p>' : '');
+        '</div>' + (sug ? '<p class="hint" style="text-align:center">You can also press 1 · 2</p>' : '');
     }
     html += '</div>';
     el.innerHTML = html;
     $('#quitBtn').addEventListener('click', () => { rev.active = false; renderReview(); });
     const rb = $('#revealBtn'); if (rb) rb.addEventListener('click', () => { rev.revealed = true; renderReview(); });
     const ob = $('#okBtn'); if (ob) ob.addEventListener('click', () => grade(id, 'ok'));
-    const hb = $('#hardBtn'); if (hb) hb.addEventListener('click', () => grade(id, 'hard'));
     const mb2 = $('#missBtn'); if (mb2) mb2.addEventListener('click', () => grade(id, 'miss'));
     if (!rev.revealed && quiz === 'choice') {
       el.querySelectorAll('.opt').forEach((b) => b.addEventListener('click', () => {
@@ -1443,15 +1436,14 @@ main .wrap { padding-bottom: calc(104px + env(safe-area-inset-bottom, 0px)); }
     }
   }
 
-  // keyboard shortcuts on a desktop: space/enter reveals, 1-2-3 grades
+  // keyboard shortcuts on a desktop: space/enter reveals, 1 = didn't know, 2 = knew it
   document.addEventListener('keydown', (e) => {
     if ($('#view-tekrar').hidden || !rev.active) return;
     const tag = (e.target && e.target.tagName) || '';
     if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
     if (!rev.revealed && (e.key === ' ' || e.key === 'Enter') && $('#revealBtn')) { e.preventDefault(); $('#revealBtn').click(); }
     else if (rev.revealed && e.key === '1') $('#missBtn') && $('#missBtn').click();
-    else if (rev.revealed && e.key === '2') $('#hardBtn') && $('#hardBtn').click();
-    else if (rev.revealed && e.key === '3') $('#okBtn') && $('#okBtn').click();
+    else if (rev.revealed && e.key === '2') $('#okBtn') && $('#okBtn').click();
   });
 
   // ---------- list rendering ----------
@@ -2022,7 +2014,7 @@ main .wrap { padding-bottom: calc(104px + env(safe-area-inset-bottom, 0px)); }
   // Updates: look for a new version on start and every time the app comes back to the foreground
   // (an installed iPhone app resumes instead of reloading). A new version applies itself right away
   // unless you're typing or in the middle of a review; then a "Reload" prompt stays until tapped.
-  const APP_VERSION = 'kd-v17';
+  const APP_VERSION = 'kd-v18';
   if ('serviceWorker' in navigator) {
     let reloading = false;
     const busy = () => { const a = document.activeElement; return rev.active || !!(a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && a.value); };
