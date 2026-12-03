@@ -12,15 +12,16 @@ await p.waitForSelector('#writeBox input');
 const front = await p.textContent('.rcard .big'); console.log('front:', front);
 const langs = await p.$$eval('#writeBox input', (xs) => xs.map((x) => x.dataset.l)); console.log('asks:', langs);
 await p.screenshot({ path: 'test/out/write-1.png' });
-// card 1 (ta'n): en right with a typo-free alternative, de wrong, tr blank -> Zor suggested
+// card 1 (ta'n): en right with a typo-free alternative, de wrong, tr blank -> Didn't know suggested
 await p.fill('#writeBox input[data-l="en"]', 'Reproach');
 await p.fill('#writeBox input[data-l="de"]', 'yanlis');
 await p.click('#writeBox button[type=submit]');
 await p.waitForSelector('.arow.ok');
 assert.equal(await p.locator('.arow.ok').count(), 1); assert.equal(await p.locator('.arow.no').count(), 2);
-assert.ok(!(await p.getAttribute('#hardBtn', 'class')).includes('dim'), 'Zor suggested');
+assert.ok(!(await p.getAttribute('#missBtn', 'class')).includes('dim'), 'Didn\'t know suggested');
+assert.equal(await p.locator('#hardBtn').count(), 0, 'no middle button');
 await p.screenshot({ path: 'test/out/write-2.png' });
-await p.click('#hardBtn');
+await p.click('#missBtn');
 // card 2: fill all with exact-ish values and diacritics dropped -> all ok locally
 await p.waitForSelector('#writeBox input');
 console.log('front2:', await p.textContent('.rcard .big'));
