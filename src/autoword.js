@@ -36,10 +36,11 @@ const fieldsFor = (langs) => [
   ' "source": "only when lang is not one of ' + langs.join(', ') + ': the word in its own script followed by the Latin spelling in parentheses, e.g. ممرّ (memer); otherwise empty",',
   ...langs.map((l) => ' "' + l + '": "' + LANG_EN[l] + ' equivalent in dictionary form' + (l === 'de' ? '; for a noun include its article, e.g. der Tisch' : '') + '",'),
   langs.includes('de') ? ' "plural": "for a German noun its plural with article; otherwise null",' : ' "plural": null,',
-  ' "pos": "noun" | "verb" | "adjective" | "adverb" | "phrase" | "other",',
+  ' "pos": "noun" | "verb" | "adjective" | "adverb" | "preposition" | "conjunction" | "pronoun" | "interjection" | "phrase" | "other": the part of speech; every translation must be that same part of speech",',
+  ' "sense": "only when the word has more than one common meaning (e.g. leave = to go away / to let something stay behind): which one you mean, in English, 2 to 5 words; otherwise null",',
   ' "note": "one short note in English (at most 12 words) about usage or register; or null",',
   ' "why": "in English, at most 12 words: how this word relates to the learner\'s words",',
-  ' "example": {' + langs.map((l, i) => '"' + l + '": "' + (i ? 'the same sentence in ' + LANG_EN[l].split(' (')[0] : 'one natural ' + LANG_EN[l].split(' (')[0] + ' sentence using the word') + '"').join(', ') + '}',
+  ' "example": {' + langs.map((l, i) => '"' + l + '": "' + (i ? 'the same sentence in ' + LANG_EN[l].split(' (')[0] + ', using the ' + LANG_EN[l].split(' (')[0] + ' word' : 'one natural ' + LANG_EN[l].split(' (')[0] + ' sentence using the word') + '"').join(', ') + '}',
 ].join('\n');
 
 
@@ -80,7 +81,7 @@ export function autoWordPrompt(words, langs, seed) {
     'Reply with ONLY one JSON object and no other text, with exactly these keys:',
     '{' + fieldsFor(langs).replace('how this word relates to the learner\'s words', 'how this word relates to the starting word') + '}',
     '',
-    'Target languages: ' + langs.join(', ') + '. Rules: every target language field must be filled. Use natural, modern wording.',
+    'Target languages: ' + langs.join(', ') + '. Rules: every target language field must be filled. Every example sentence must contain the word itself in that language (its translation there, an inflected form is fine). Use natural, modern wording.',
   ].join('\n');
 }
 
@@ -106,7 +107,7 @@ export function autoDoc(r, words, today, nowISO, langs, seed) {
   return {
     id: 'auto-' + today + '-' + Math.random().toString(36).slice(2, 8),
     term, lang, langName: str(r.langName), typed: term, source,
-    ...vals, plural: str(r.plural), pos: str(r.pos) || 'other',
+    ...vals, plural: str(r.plural), pos: str(r.pos) || 'other', sense: str(r.sense), posChecked: true,
     note: [why && ('Word of the day' + (seed ? ' (from \u201c' + str(seed.term || seed.typed) + '\u201d)' : '') + ': ' + why), str(r.note)].filter(Boolean).join(' · '),
     example: Object.fromEntries(langs.map((l) => [l, str(ex[l])])),
     createdAt: nowISO, updatedAt: nowISO,
@@ -149,7 +150,7 @@ export function collocPrompt(words, langs, source) {
       .replace('how this word relates to the learner\'s words', 'the typical phrase with both words, in the word\'s language, e.g. eine Entscheidung treffen')
       .replace('sentence using the word', 'sentence using both words together') + '}',
     '',
-    'Target languages: ' + langs.join(', ') + '. Rules: every target language field must be filled. Use natural, modern wording.',
+    'Target languages: ' + langs.join(', ') + '. Rules: every target language field must be filled. Every example sentence must contain the word itself in that language (its translation there, an inflected form is fine). Use natural, modern wording.',
   ].join('\n');
 }
 
