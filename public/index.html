@@ -339,6 +339,16 @@ details.settings .stack { padding-top: 12px; }
 
 #autoBtn.on { background: var(--accent-soft); color: var(--accent); border-color: transparent; }
 .autob { font-size: .8em; }
+/* connected words: a small tree from the first word down to its collocates / words of the day */
+.word .tree { display: grid; gap: 4px; font-size: 14px; }
+.word .tree .tlbl { color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: .04em; }
+.word .tree ul { list-style: none; margin: 0; padding: 0 0 0 16px; border-left: 1px solid var(--line); display: grid; gap: 4px; }
+.word .tree > ul { border-left: 0; padding-left: 0; }
+.word .tree li { display: grid; gap: 4px; }
+.word .tree .wlink { background: none; border: 0; padding: 2px 0; font: inherit; color: var(--accent); cursor: pointer; text-align: left; }
+.word .tree .wlink.me { color: var(--fg); font-weight: 700; cursor: default; }
+.word .tree .wlink small { color: var(--muted); font-weight: 400; margin-left: 4px; }
+.word.flash { outline: 2px solid var(--accent); outline-offset: 2px; }
 
 /* text fields that grow with their content (long meanings and notes stay readable) */
 textarea.fit { resize: none; overflow: hidden; min-height: 0; field-sizing: content; overflow-wrap: anywhere; }
@@ -1452,6 +1462,57 @@ main .wrap { padding-bottom: calc(104px + env(safe-area-inset-bottom, 0px)); }
     return '<span class="due">' + fmtDate(w.due) + '</span>';
   }
 
+  // ---------- connected words (from → children), shown as a small tree in the open card ----------
+  // parent/children index, rebuilt when the word list changes. Older words of the day have no `from`;
+  // their note still names the starting word.
+  let linkIdx = null;
+  function links() {
+    const key = [state.local, state.words, state.local.length, state.words.length];
+    if (linkIdx && key.every((k, i) => k === linkIdx.key[i])) return linkIdx;
+    const ws = allWords();
+    const byId = new Map(ws.map((x) => [x.id, x])); const byTerm = new Map();
+    ws.forEach((x) => { if (!byTerm.has(x.term)) byTerm.set(x.term, x); });
+    const parent = new Map(); const kids = new Map();
+    ws.forEach((x) => {
+      let p = x.from ? byId.get(x.from) : null;
+      const m = !x.from && x.auto && String(x.note || '').match(/^Word of the day \(from \u201c(.+?)\u201d\)/);
+      if (m) p = byTerm.get(m[1]);
+      if (!p || p.id === x.id) return;
+      parent.set(x.id, p); if (!kids.has(p.id)) kids.set(p.id, []); kids.get(p.id).push(x);
+    });
+    return (linkIdx = { key, parent, kids });
+  }
+  function parentOf(w) { return links().parent.get(w.id) || null; }
+  function linkKids(id) { return links().kids.get(id) || []; }
+  function linkRoot(w) {
+    const seen = new Set([w.id]); let cur = w;
+    for (let p = parentOf(cur); p && !seen.has(p.id); p = parentOf(cur)) { seen.add(p.id); cur = p; }
+    return cur;
+  }
+  function treeHTML(w) {
+    const root = linkRoot(w);
+    if (root.id === w.id && !linkKids(w.id).length) return '';
+    const seen = new Set();
+    const tag = (x) => x.link === 'colloc' ? '🔗 goes with' : (x.link === 'related' || x.auto) ? '✨ related' : '';
+    const node = (x, depth) => {
+      if (seen.has(x.id) || depth > 8) return ''; seen.add(x.id);
+      const kids = linkKids(x.id).map((k) => node(k, depth + 1)).filter(Boolean).join('');
+      const t = depth ? tag(x) : '';
+      return '<li><button type="button" class="wlink' + (x.id === w.id ? ' me' : '') + '" data-goto="' + esc(x.id) + '">' + esc(x.term) + (t ? '<small>' + t + '</small>' : '') + '</button>' + (kids ? '<ul>' + kids + '</ul>' : '') + '</li>';
+    };
+    return '<div class="tree"><span class="tlbl">Connected words</span><ul>' + node(root, 0) + '</ul></div>';
+  }
+
+  function goToWord(id, from) {
+    const lists = [from, ...document.querySelectorAll('.list')].filter(Boolean);
+    let card = null;
+    for (const l of lists) { card = l.querySelector('.word[data-id="' + CSS.escape(id) + '"]'); if (card) break; }
+    if (!card) { const x = wordById(id); toast((x ? x.term : 'That word') + ' is hidden by the current filter.'); return; }
+    const grp = card.closest('details'); if (grp) grp.open = true;
+    card.classList.add('open', 'flash'); setTimeout(() => card.classList.remove('flash'), 1200);
+    card.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }
+
   function wordHTML(w) {
     const others = LANGS.filter((l) => l !== w.lang && w[l]).map((l) =>
       '<span data-lg="' + l + '"><span class="chip ' + l + '">' + l.toUpperCase() + '</span>' + esc(w[l]) + '</span>').join('');
@@ -1463,13 +1524,14 @@ main .wrap { padding-bottom: calc(104px + env(safe-area-inset-bottom, 0px)); }
     if (POS_TR[w.pos]) meta.push(POS_TR[w.pos]);
     meta.push(!w.reps ? 'New' : (w.interval || 0) >= 30 ? 'Learned' : 'Learning');
     if (w.reps || w.lapses) meta.push('Known ' + (w.reps || 0) + (w.reps === 1 ? ' time' : ' times') + (w.lapses ? ', missed ' + w.lapses + (w.lapses === 1 ? ' time' : ' times') : ''));
-    if (w.createdAt) meta.push((w.auto ? 'Added as word of the day: ' : 'Added: ') + fmtDate(w.createdAt));
+    if (w.createdAt) meta.push((w.link === 'colloc' ? 'Added as a word that goes with it: ' : w.auto ? 'Added as word of the day: ' : 'Added: ') + fmtDate(w.createdAt));
     return '<article class="word" data-lang="' + (isTarget(w.lang) ? w.lang : 'xx') + '" data-id="' + esc(w.id) + '" tabindex="0">' +
-      '<div class="top"><span class="' + chipCls(w.lang) + '">' + esc(chipTxt(w.lang)) + '</span><span class="term">' + esc(w.term) + (w.auto ? ' <span class="autob" title="Word of the day">✨</span>' : '') + '</span>' + spkHTML(w.term, w.lang) + dueLabel(w) + '</div>' +
+      '<div class="top"><span class="' + chipCls(w.lang) + '">' + esc(chipTxt(w.lang)) + '</span><span class="term">' + esc(w.term) + (w.link === 'colloc' ? ' <span class="autob" title="Goes with a word you know">🔗</span>' : w.auto ? ' <span class="autob" title="Word of the day">✨</span>' : '') + '</span>' + spkHTML(w.term, w.lang) + dueLabel(w) + '</div>' +
       (others ? '<div class="others">' + others + '</div>' : '') +
       '<div class="more">' +
         (exs ? '<div class="stack" style="gap:6px">' + exs + '</div>' : '') +
         (w.note ? '<p class="hint">' + esc(w.note) + '</p>' : '') +
+        treeHTML(w) +
         '<div class="meta">' + meta.map((m) => '<span>' + m + '</span>').join('') + '</div>' +
         '<div class="actions">' +
           '<button class="btn small ghost edit-btn" type="button">Edit</button>' +
@@ -1608,6 +1670,8 @@ main .wrap { padding-bottom: calc(104px + env(safe-area-inset-bottom, 0px)); }
   document.querySelectorAll('.list').forEach((list) => {
     list.addEventListener('click', async (e) => {
       const card = e.target.closest('.word'); if (!card) return;
+      const link = e.target.closest('.wlink');
+      if (link) { if (link.dataset.goto !== card.dataset.id) goToWord(link.dataset.goto, list); return; }
       const actions = card.querySelector('.actions');
       if (e.target.closest('.del')) { actions.classList.add('confirming'); return; }
       if (e.target.closest('.no')) { actions.classList.remove('confirming'); return; }
@@ -2014,7 +2078,7 @@ main .wrap { padding-bottom: calc(104px + env(safe-area-inset-bottom, 0px)); }
   // Updates: look for a new version on start and every time the app comes back to the foreground
   // (an installed iPhone app resumes instead of reloading). A new version applies itself right away
   // unless you're typing or in the middle of a review; then a "Reload" prompt stays until tapped.
-  const APP_VERSION = 'kd-v18';
+  const APP_VERSION = 'kd-v19';
   if ('serviceWorker' in navigator) {
     let reloading = false;
     const busy = () => { const a = document.activeElement; return rev.active || !!(a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && a.value); };

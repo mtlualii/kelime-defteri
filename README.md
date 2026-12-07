@@ -30,7 +30,16 @@ seçtiğin dillerde (en çok konuşulan 10 dil + Almanca, Türkçe; varsayılan 
 npm install
 cp .dev.vars.example .dev.vars   # APP_TOKEN, ANTHROPIC_API_KEY
 npm run dev                      # http://127.0.0.1:8787
-node test/remind-test.mjs && node test/push-test.mjs && node test/autoword-test.mjs
+node test/remind-test.mjs && node test/push-test.mjs && node test/autoword-test.mjs && node test/colloc-test.mjs
 ```
 
 `public/index.html` elle düzenlenir; `port.py` yalnızca ilk taşımada kullanıldı.
+
+## Birlikte kullanılan kelime (collocation)
+
+Bir kelimenin tekrar aralığı 14 güne (merdivendeki "15. gün" basamağına) ulaşınca sunucu, o kelimeyle en sık
+birlikte kullanılan fiil/sıfat/zarfı yeni bir kelime olarak ekler (`link: 'colloc'`, `from: <kaynak id>`, 🔗).
+5 dakikalık cron her çalışmada en fazla 3 kelime işler; deploy sonrası ilk çalışmalar 14 günü geçmiş eski
+kelimeleri de tamamlar. Her kaynak kelime bir kez işlenir (DO storage `collocDone`).
+`GET /api/collocations` bekleyenleri gösterir, `POST /api/collocations?max=N` hemen çalıştırır.
+Listede bir kelime açılınca "Connected words" ağacı kaynak kelimeyi ve ondan türeyenleri gösterir.

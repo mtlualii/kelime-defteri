@@ -12,7 +12,7 @@ import Anthropic from '@anthropic-ai/sdk';
 import { buildPushPayload } from '@block65/webcrypto-web-push';
 import { todayIn, timeIn, remindDue, validTime, dueWords, reminderText } from './remind.js';
 import { parseJSON } from './util.js';
-import { shouldAutoAdd, autoWordPrompt, autoDoc, pickSeed, mergeData, ALL_LANGS, DEFAULT_LANGS } from './autoword.js';
+import { shouldAutoAdd, autoWordPrompt, autoDoc, pickSeed, mergeData, collocCandidates, collocPrompt, collocDoc, ALL_LANGS, DEFAULT_LANGS } from './autoword.js';
 
 const JSON_HEADERS = { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' };
 const json = (obj, status = 200) => new Response(JSON.stringify(obj), { status, headers: JSON_HEADERS });
@@ -48,7 +48,7 @@ export class Store extends DurableObject {
     return { syncedAt: rec.syncedAt, words: rec.words.length, serverOnly: rec.words.length - incoming.words.length };
   }
 
-  async wipe() { await this.ctx.storage.put('data', { words: [], days: {}, deleted: {}, syncedAt: new Date().toISOString() }); await this.ctx.storage.delete('lastAuto'); }
+  async wipe() { await this.ctx.storage.put('data', { words: [], days: {}, deleted: {}, syncedAt: new Date().toISOString() }); await this.ctx.storage.delete('lastAuto'); await this.ctx.storage.delete('collocDone'); }
 
   async getSettings() { return Object.assign({ autoWord: true, remindAt: '08:35', langs: DEFAULT_LANGS }, (await this.ctx.storage.get('settings')) || {}); }
   async setSettings(patch) {
@@ -84,6 +84,43 @@ export class Store extends DurableObject {
     await this.ctx.storage.put('data', fresh);
     await this.ctx.storage.put('lastAuto', decision.today);
     return { added: true, word: doc };
+  }
+
+  /**
+   * Collocations: every word whose review interval reached 14 days gets ONE new linked word, its most
+   * common partner verb (else adjective, else adverb). Runs from the 5-minute cron, at most `max` words a
+   * run, so the first run after deploy also works through every word already past that step (backfill).
+   * Each source word is tried once: storage 'collocDone' remembers it (after 3 failed tries it gives up).
+   */
+  async collocations({ max = 3, now = Date.now(), dry = false } = {}) {
+    const data = await this.getData();
+    if (!data || !(data.words || []).length) return { added: [], pending: 0 };
+    const done = (await this.ctx.storage.get('collocDone')) || {};
+    const todo = collocCandidates(data.words, done);
+    if (dry) return { added: [], pending: todo.length, pendingTerms: todo.map((w) => w.term) };
+    const settings = await this.getSettings();
+    const subs = Object.values(await this.listSubs());
+    const today = todayIn((subs[0] && subs[0].tz) || 'Europe/Istanbul', new Date(now));
+    const added = [];
+    for (const src of todo.slice(0, max)) {
+      let doc = null, error = null;
+      const known = [...added, ...((await this.getData()).words || [])];
+      try { doc = collocDoc(await callModel(this.env, collocPrompt(known, settings.langs, src)), known, today, new Date(now).toISOString(), settings.langs, src); }
+      catch (e) { error = String((e && e.message) || e); console.error('colloc', src.term, error); }
+      const rec = done[src.id] || { tries: 0 };
+      rec.tries++; rec.at = new Date(now).toISOString();
+      if (doc) {
+        const fresh = await this.getData();   // re-read: a sync may have landed while the model was thinking
+        fresh.words = [doc, ...(fresh.words || [])];
+        fresh.syncedAt = new Date().toISOString();
+        await this.ctx.storage.put('data', fresh);
+        rec.word = doc.id; added.push(doc);
+      } else if (!error || rec.tries >= 3) rec.gaveUp = true;   // no usable word (e.g. only duplicates): don't retry forever
+      rec.retry = !doc && !rec.gaveUp;   // a model/network error: try again on a later run
+      done[src.id] = rec;
+      await this.ctx.storage.put('collocDone', done);
+    }
+    return { added: added.map((d) => ({ term: d.term, from: d.from })), pending: Math.max(0, todo.length - max) };
   }
 
   /** VAPID key pair, generated once. publicKey = base64url raw P-256 point, privateKey = JWK `d`. */
@@ -137,6 +174,7 @@ export class Store extends DurableObject {
    * reaches the chosen time. reset: forget which phones already had today's run (tests).
    */
   async tick({ now = Date.now(), reset = false } = {}) {
+    try { const c = await this.collocations({ now }); if (c.added.length) console.log('colloc', JSON.stringify(c)); } catch (e) { console.error('colloc', e && e.message); }
     const settings = await this.getSettings();
     const subs = await this.listSubs();
     const due = [];
@@ -310,6 +348,10 @@ async function api(req, env, url) {
   if (path === '/api/auto-word' && method === 'POST') {
     try { return json(await s.autoWord({ force: url.searchParams.get('force') === '1' })); }
     catch (e) { console.error('auto-word error', e && e.message); return fail(502, 'upstream', 'Could not create the word of the day.'); }
+  }
+  if (path === '/api/collocations' && (method === 'GET' || method === 'POST')) {
+    try { return json(await s.collocations({ dry: method === 'GET', max: Math.min(20, Number(url.searchParams.get('max')) || 3) })); }
+    catch (e) { console.error('colloc error', e && e.message); return fail(502, 'upstream', 'Could not create collocations.'); }
   }
   if (path === '/api/subscribe' && method === 'POST') {
     const body = await readBody(req);
