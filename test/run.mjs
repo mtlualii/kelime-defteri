@@ -22,6 +22,7 @@ const APP = [
   'autoword-e2e',     // word of the day through the server + push
   'colloc-e2e',       // collocate added at the 14-day step, linked by `from`
   'ar-cleanup-e2e',   // one-time removal of auto-added Arabic words
+  'pos-e2e',          // part of speech + sense notes, examples match the sense, backfill
   'tree-shot',        // "Connected words" tree in the list
   'note-shot',        // note field + one-line inputs
   'fold-test',        // collapsible "Recent" stays as left

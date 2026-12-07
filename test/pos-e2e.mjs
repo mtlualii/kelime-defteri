@@ -1,8 +1,7 @@
 // Word type + meaning hint, against `wrangler dev` (8787) + the mock Anthropic server (9797).
-import { createRequire } from 'node:module';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-const { chromium } = createRequire(import.meta.url)('/opt/node-tools/node_modules/playwright');
+import { chromium } from './pw.mjs';
 const BASE = 'http://127.0.0.1:8787';
 const api = async (m, p, b) => { const r = await fetch(BASE + p, { method: m, headers: { authorization: 'Bearer test-sifre', 'content-type': 'application/json' }, body: b ? JSON.stringify(b) : undefined }); return { status: r.status, json: await r.json() }; };
 const t = '2026-11-01T10:00:00Z';
@@ -14,7 +13,7 @@ await api('POST', '/api/sync', { words: [w('a', 'leave', 'leave', { pos: 'other'
 fs.mkdirSync('test/out', { recursive: true });
 const browser = await chromium.launch();
 const ctx = await browser.newContext({ viewport: { width: 400, height: 800 }, deviceScaleFactor: 1 });
-await ctx.addInitScript(() => { localStorage.setItem('kd.token', 'test-sifre'); localStorage.setItem('kd.seeded', '1'); window.__said = []; window.speechSynthesis.speak = (u) => window.__said.push([u.text, u.lang]); });
+await ctx.addInitScript(() => { localStorage.setItem('kd.token', 'test-sifre'); localStorage.setItem('kd.seeded', '1'); window.__said = []; window.speechSynthesis.speak = (u) => { window.__said.push([u.text, u.lang]); setTimeout(() => u.onstart && u.onstart(), 10); setTimeout(() => u.onend && u.onend(), 30); }; });
 const page = await ctx.newPage();
 const errors = []; page.on('pageerror', (e) => errors.push(e.message));
 await page.goto(BASE + '/#liste', { waitUntil: 'networkidle' });
