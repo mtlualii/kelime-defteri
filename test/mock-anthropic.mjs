@@ -14,6 +14,10 @@ function answerFor(prompt) {
   return Array.isArray(out) ? out.map(fill) : (/Reply with ONLY one JSON object \{/.test(prompt) ? out : fill(out));
 }
 function answerFor0(prompt) {
+  if (/its part of speech, and, only when/.test(prompt)) {
+    const arr = JSON.parse(prompt.match(/Saved words \(JSON\): (\[.*\])/)[1]);
+    return arr.map((w) => /leave|verlassen/i.test(w.word) ? { id: w.id, pos: 'verb', sense: 'to go away from' } : { id: w.id, pos: 'noun', sense: null, newExample: /table/.test(w.word) ? { de: 'Der Tisch ist neu.', en: 'The table is new.', tr: 'Masa yeni.' } : null });
+  }
   if (/Saved words \(JSON\): /.test(prompt)) {
     const arr = JSON.parse(prompt.match(/Saved words \(JSON\): (\[.*\])/)[1]);
     return arr.map((w) => Object.assign({ id: w.id, example: Object.fromEntries(w.need.map((l) => [l, l + ' sentence.'])) }, Object.fromEntries(w.need.map((l) => [l, l + ':' + (w.meaning || w.word)]))));

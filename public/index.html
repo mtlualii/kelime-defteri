@@ -216,6 +216,13 @@ input[type="checkbox"] { width: 20px; height: 20px; accent-color: var(--accent);
   display: grid; gap: 6px; cursor: pointer;
 }
 .word .top { display: flex; align-items: center; gap: 8px; }
+.postag { display: inline-block; vertical-align: 0.15em; margin-left: 6px; padding: 1px 7px; border-radius: 999px; border: 1px solid var(--line, rgba(127,127,127,.35)); color: var(--muted); font-family: var(--font-body, inherit); font-weight: 500; font-size: 11.5px; letter-spacing: 0.02em; line-height: 1.5; white-space: nowrap; }
+.rcard .front .posline { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 2px; }
+.rcard .front .posline > * { margin: 0; }
+.rcard .front .postag { font-size: 12.5px; }
+.sense { display: inline-block; vertical-align: 0.15em; margin-left: 6px; color: var(--muted); font-family: var(--font-body, inherit); font-weight: 400; font-style: italic; font-size: 12.5px; }
+.sense::before { content: '('; } .sense::after { content: ')'; }
+.rcard .front .sense { font-size: 13.5px; }
 .word .term { font-family: var(--font-display); font-weight: 700; font-size: 19px; letter-spacing: -0.01em; flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
 .word .others { display: flex; flex-wrap: wrap; gap: 6px 14px; color: var(--muted); font-size: 15px; }
 .word .others span { display: inline-flex; align-items: center; gap: 6px; min-width: 0; overflow-wrap: anywhere; }
@@ -697,7 +704,10 @@ main .wrap { padding-bottom: calc(104px + env(safe-area-inset-bottom, 0px)); }
   }
   let LANGS = loadLangs();                                   // the picked translation languages, in catalogue order
   const HOME = () => LANGS.includes('tr') ? 'tr' : LANGS[0];   // the language meanings are asked in
-  const POS_TR = { noun: 'noun', verb: 'verb', adjective: 'adjective', adverb: 'adverb', phrase: 'phrase', other: '' };
+  const POS_TR = { noun: 'noun', verb: 'verb', adjective: 'adjective', adverb: 'adverb', preposition: 'preposition', conjunction: 'conjunction', pronoun: 'pronoun', interjection: 'interjection', phrase: 'phrase', other: '' };
+  const posOf = (w) => POS_TR[w && w.pos] || '';
+  // small part-of-speech label shown right next to a word (verb, noun, adjective…)
+  const posTag = (w) => (posOf(w) ? '<span class="postag">' + esc(posOf(w)) + '</span>' : '') + (w && w.sense ? '<span class="sense">' + esc(w.sense) + '</span>' : '');
   const TTS_LANG = { en: 'en-US', de: 'de-DE', tr: 'tr-TR', ar: 'ar-SA', fa: 'fa-IR', fr: 'fr-FR', es: 'es-ES', it: 'it-IT', ru: 'ru-RU', nl: 'nl-NL', pt: 'pt-BR', zh: 'zh-CN', hi: 'hi-IN', bn: 'bn-IN', id: 'id-ID' };
   // Spaced repetition ladder (Leitner-style): days until the next review after each consecutive "Knew it"
   const LADDER = [1, 3, 7, 14, 30, 60, 120];
@@ -861,7 +871,7 @@ main .wrap { padding-bottom: calc(104px + env(safe-area-inset-bottom, 0px)); }
     return LANGS.map((l) => ' "' + l + '": "' + LANG_EN[l].split(' (')[0] + ' equivalent in dictionary form' + (l === 'de' ? '; for a noun include its article, e.g. der Tisch' : '') + (LANG_EN[l].includes('(') ? '; ' + LANG_EN[l].split(' (')[1].replace(/\)$/, '') : '') + '",').join('\n');
   }
   function exampleField() {
-    return ' "example": {' + LANGS.map((l, i) => '"' + l + '": "' + (i === 0 ? 'one natural everyday ' + LANG_EN[l].split(' (')[0] + ' sentence using the word' : 'the same sentence in ' + LANG_EN[l].split(' (')[0]) + '"').join(', ') + '}';
+    return ' "example": {' + LANGS.map((l, i) => '"' + l + '": "' + (i === 0 ? 'one natural everyday ' + LANG_EN[l].split(' (')[0] + ' sentence using the word' : 'the same sentence in ' + LANG_EN[l].split(' (')[0] + ', using the ' + LANG_EN[l].split(' (')[0] + ' word') + '"').join(', ') + '}';
   }
   function FIELDS_() { return [
     '"lang": "two-letter ISO 639-1 code of the source language, e.g. en, de, tr, ar, fa, fr",',
@@ -869,12 +879,13 @@ main .wrap { padding-bottom: calc(104px + env(safe-area-inset-bottom, 0px)); }
     ' "source": "the input in its own language in dictionary form. For a language with another script (Arabic, Persian, Russian...) give the native script followed by the Latin spelling in parentheses, e.g. ممرّ (memer). For German nouns include the article.",',
     langFields(),
     LANGS.includes('de') ? ' "plural": "for a German noun its plural with article, e.g. die Tische; otherwise null",' : ' "plural": null,',
-    ' "pos": "noun" | "verb" | "adjective" | "adverb" | "phrase" | "other",',
+    ' "pos": "noun" | "verb" | "adjective" | "adverb" | "preposition" | "conjunction" | "pronoun" | "interjection" | "phrase" | "other": the part of speech of the meaning you chose. If the word can be several (e.g. practice is a noun and a verb), pick the most common everyday one and make every translation and the example that same part of speech, e.g. a verb gives verbs in all languages.",',
+    ' "sense": "only when the word has more than one common meaning (e.g. leave = to go away / to let something stay behind): which meaning you chose, in English, 2 to 5 words, e.g. to go away from; otherwise null",',
     ' "note": "one short note in English (at most 12 words) about usage, register or a common confusion; or null",',
     exampleField(),
   ].join('\n'); }
   const INTRO = 'You are a precise multilingual dictionary for a language learner. Write notes and explanations in English.';
-  const RULES_ = () => 'Target languages: ' + LANGS.join(', ') + '. Rules: every target language field must always be filled, whatever the source language (also the source language itself, in dictionary form). If the input has several meanings, use the most common everyday one. Use natural, modern wording.';
+  const RULES_ = () => 'Target languages: ' + LANGS.join(', ') + '. Rules: every target language field must always be filled, whatever the source language (also the source language itself, in dictionary form). If the input has several meanings, use the most common everyday one. Every example sentence must contain the word itself in that language (its translation there, an inflected form is fine) in the chosen meaning, e.g. a Turkish sentence for tütmek must use tütmek/tüten, not only duman. Use natural, modern wording.';
 
   function sourceLine(lang, pinned) {
     if (pinned) return 'The input is the ' + pinned.langName + ' word/phrase "' + pinned.form + '". Interpret it only that way.';
@@ -897,7 +908,7 @@ main .wrap { padding-bottom: calc(104px + env(safe-area-inset-bottom, 0px)); }
   function examplePrompt(w) {
     return [INTRO, 'Word: ' + LANGS.filter((l) => w[l]).map((l) => l.toUpperCase() + ' "' + w[l] + '"').join(', ') + (w.source ? ', source ' + w.source : ''),
       'Target languages: ' + LANGS.join(', '),
-      'Reply with ONLY one JSON object {' + LANGS.map((l) => '"' + l + '": "..."').join(', ') + '}: one natural everyday sentence using this word, the same sentence in every one of these languages.'].join('\n');
+      'Reply with ONLY one JSON object {' + LANGS.map((l) => '"' + l + '": "..."').join(', ') + '}: one natural everyday sentence using this word, the same sentence in every one of these languages. Every example sentence must contain the word itself in that language (its translation there, an inflected form is fine) in the chosen meaning, e.g. a Turkish sentence for tütmek must use tütmek/tüten, not only duman. '].join('\n');
   }
 
   function sampleCopy(code) {
@@ -983,7 +994,7 @@ main .wrap { padding-bottom: calc(104px + env(safe-area-inset-bottom, 0px)); }
       typed, lang, langName: str(r.langName) || LANG_NAME[lang] || lang.toUpperCase(),
       source: str(r.source),
       ...Object.fromEntries(LANGS.map((l) => [l, str(r[l])])),
-      plural: str(r.plural), pos: POS_TR.hasOwnProperty(r.pos) ? r.pos : 'other', note: str(r.note),
+      plural: str(r.plural), pos: POS_TR.hasOwnProperty(r.pos) ? r.pos : 'other', sense: str(r.sense), note: str(r.note),
       example: Object.fromEntries(LANGS.map((l) => [l, str(ex[l])])),
     };
   }
@@ -1002,7 +1013,7 @@ main .wrap { padding-bottom: calc(104px + env(safe-area-inset-bottom, 0px)); }
     const target = isTarget(d.lang);
     const chip = $('#rLangChip'); chip.textContent = chipTxt(d.lang); chip.className = chipCls(d.lang);
     $('#rLangName').textContent = d.langName || '';
-    $('#rPos').textContent = POS_TR[d.pos] ? '· ' + POS_TR[d.pos] : '';
+    $('#rPos').textContent = [POS_TR[d.pos], d.sense].filter(Boolean).map((x) => '· ' + x).join(' ');
 
     // a source language outside EN/DE/TR gets its own row at the top
     $('#rSrcRow').hidden = target;
@@ -1056,7 +1067,7 @@ main .wrap { padding-bottom: calc(104px + env(safe-area-inset-bottom, 0px)); }
     return {
       term: target ? vals[d.lang] : source, lang: d.lang, langName: d.langName || '', typed: d.typed, source: target ? '' : source,
       ...Object.fromEntries(LANGS.map((l) => [l, vals[l] || ''])),
-      plural: vals.plural || '', pos: d.pos, note: vals.note || '',
+      plural: vals.plural || '', pos: d.pos, sense: d.sense || '', posChecked: true, note: vals.note || '',
       example: Object.fromEntries(LANGS.map((l) => [l, (vals.ex || {})[l] || ''])),
       createdAt: new Date().toISOString(),
       // spaced-repetition state: a new word is due today
@@ -1130,7 +1141,7 @@ main .wrap { padding-bottom: calc(104px + env(safe-area-inset-bottom, 0px)); }
       const dup = findDup(d.lang, isTarget(d.lang) ? d[d.lang] : (d.source || d.typed));
       const srcRow = isTarget(d.lang) ? '' : '<div class="trow"><span class="' + chipCls(d.lang) + '">' + esc(chipTxt(d.lang)) + '</span><input type="text" data-k="src" value="' + esc(d.source || d.typed) + '"></div>';
       return '<div class="bitem" data-i="' + i + '"><div class="bhead"><input type="checkbox" data-k="on"' + (it.on ? ' checked' : '') + ' aria-label="Add this word"><span class="term">' + esc(isTarget(d.lang) ? d[d.lang] || d.typed : d.source || d.typed) + '</span>' +
-        '<span class="hint">' + esc(d.langName || '') + (POS_TR[d.pos] ? ' · ' + POS_TR[d.pos] : '') + '</span>' + (dup ? '<span class="pill">already saved</span>' : '') + '</div>' +
+        '<span class="hint">' + esc(d.langName || '') + (POS_TR[d.pos] ? ' · ' + POS_TR[d.pos] : '') + (d.sense ? ' · ' + esc(d.sense) : '') + '</span>' + (dup ? '<span class="pill">already saved</span>' : '') + '</div>' +
         srcRow +
         LANGS.map((l) => '<div class="trow" data-lg="' + l + '"><span class="chip ' + l + '">' + l.toUpperCase() + '</span><input type="text" data-k="' + l + '" value="' + esc(d[l]) + '" placeholder="' + LANG_NAME[l] + '"></div>').join('') +
         (d.plural ? '<div class="trow"><span class="chip de" style="opacity:.55">PL</span><input type="text" data-k="plural" value="' + esc(d.plural) + '"></div>' : '') +
@@ -1377,7 +1388,7 @@ main .wrap { padding-bottom: calc(104px + env(safe-area-inset-bottom, 0px)); }
     let html = '<div class="rtop"><span>' + (rev.done + 1) + ' / ' + rev.total + (rev.missed ? ' · ' + rev.missed + ' missed' : '') + '</span><button class="btn small ghost" type="button" id="quitBtn">End</button></div>' +
       '<div class="bar"><i style="width:' + progress + '%"></i></div>' +
       '<div class="card rcard">' +
-        '<div class="front"><span class="' + chipCls(f.lang) + '">' + esc(chipTxt(f.lang)) + '</span><div class="line"><p class="big">' + esc(f.text) + '</p>' + spkHTML(f.text, f.lang) + '</div>' +
+        '<div class="front"><span class="' + chipCls(f.lang) + '">' + esc(chipTxt(f.lang)) + '</span><div class="line"><p class="big">' + esc(f.text) + '</p>' + spkHTML(f.text, f.lang) + '</div>' + (posTag(w) ? '<div class="posline">' + posTag(w) + '</div>' : '') +
           (rev.revealed ? '' : '<span class="sub">' + (quiz === 'type' ? 'Type the word' : quiz === 'choice' ? 'Pick the right meaning' : (f.lang === w.lang ? 'Type its meanings' : 'Type the other translations')) + '</span>') + '</div>';
 
     if (!rev.revealed) {
@@ -1498,7 +1509,7 @@ main .wrap { padding-bottom: calc(104px + env(safe-area-inset-bottom, 0px)); }
       if (seen.has(x.id) || depth > 8) return ''; seen.add(x.id);
       const kids = linkKids(x.id).map((k) => node(k, depth + 1)).filter(Boolean).join('');
       const t = depth ? tag(x) : '';
-      return '<li><button type="button" class="wlink' + (x.id === w.id ? ' me' : '') + '" data-goto="' + esc(x.id) + '">' + esc(x.term) + (t ? '<small>' + t + '</small>' : '') + '</button>' + (kids ? '<ul>' + kids + '</ul>' : '') + '</li>';
+      return '<li><button type="button" class="wlink' + (x.id === w.id ? ' me' : '') + '" data-goto="' + esc(x.id) + '">' + esc(x.term) + (posOf(x) || x.sense ? ' <small>' + esc([posOf(x), x.sense].filter(Boolean).join(', ')) + '</small>' : '') + (t ? '<small>' + t + '</small>' : '') + '</button>' + (kids ? '<ul>' + kids + '</ul>' : '') + '</li>';
     };
     return '<div class="tree"><span class="tlbl">Connected words</span><ul>' + node(root, 0) + '</ul></div>';
   }
@@ -1521,12 +1532,11 @@ main .wrap { padding-bottom: calc(104px + env(safe-area-inset-bottom, 0px)); }
     const meta = [];
     if (!isTarget(w.lang) && (LANG_NAME[w.lang] || w.langName)) meta.push(esc(LANG_NAME[w.lang] || w.langName));
     if (w.plural) meta.push('Plural: ' + esc(w.plural));
-    if (POS_TR[w.pos]) meta.push(POS_TR[w.pos]);
     meta.push(!w.reps ? 'New' : (w.interval || 0) >= 30 ? 'Learned' : 'Learning');
     if (w.reps || w.lapses) meta.push('Known ' + (w.reps || 0) + (w.reps === 1 ? ' time' : ' times') + (w.lapses ? ', missed ' + w.lapses + (w.lapses === 1 ? ' time' : ' times') : ''));
     if (w.createdAt) meta.push((w.link === 'colloc' ? 'Added as a word that goes with it: ' : w.auto ? 'Added as word of the day: ' : 'Added: ') + fmtDate(w.createdAt));
     return '<article class="word" data-lang="' + (isTarget(w.lang) ? w.lang : 'xx') + '" data-id="' + esc(w.id) + '" tabindex="0">' +
-      '<div class="top"><span class="' + chipCls(w.lang) + '">' + esc(chipTxt(w.lang)) + '</span><span class="term">' + esc(w.term) + (w.link === 'colloc' ? ' <span class="autob" title="Goes with a word you know">🔗</span>' : w.auto ? ' <span class="autob" title="Word of the day">✨</span>' : '') + '</span>' + spkHTML(w.term, w.lang) + dueLabel(w) + '</div>' +
+      '<div class="top"><span class="' + chipCls(w.lang) + '">' + esc(chipTxt(w.lang)) + '</span><span class="term">' + esc(w.term) + posTag(w) + (w.link === 'colloc' ? ' <span class="autob" title="Goes with a word you know">🔗</span>' : w.auto ? ' <span class="autob" title="Word of the day">✨</span>' : '') + '</span>' + spkHTML(w.term, w.lang) + dueLabel(w) + '</div>' +
       (others ? '<div class="others">' + others + '</div>' : '') +
       '<div class="more">' +
         (exs ? '<div class="stack" style="gap:6px">' + exs + '</div>' : '') +
@@ -1551,6 +1561,7 @@ main .wrap { padding-bottom: calc(104px + env(safe-area-inset-bottom, 0px)); }
       rows.map(([k, cls, c, v, ph]) => '<div class="trow"' + (k === 'pl' ? ' data-lg="de"' : isTarget(k) ? ' data-lg="' + k + '"' : '') + '><span class="' + cls + '"' + (k === 'pl' ? ' style="opacity:.55"' : '') + '>' + esc(c) + '</span><textarea class="fit one" rows="1" data-k="' + k + '" placeholder="' + esc(ph) + '">' + esc(v || '') + '</textarea></div>').join('') +
       '<div class="row" style="justify-content:space-between;margin:4px 0 -4px"><label class="lbl" style="margin:0">Example sentence</label>' + (state.sample && !state.sampleOff ? '<button class="linkish egen" type="button">Generate example</button>' : '') + '</div>' +
       LANGS.map((l) => '<div class="ex" data-lg="' + l + '"><span class="chip ' + l + '">' + l.toUpperCase() + '</span><textarea class="fit" data-k="ex-' + l + '" rows="2">' + esc(w.example && w.example[l] || '') + '</textarea></div>').join('') +
+      '<div class="row" style="gap:8px;align-items:center"><label class="lbl" style="margin:0">Word type</label><select data-k="pos">' + Object.keys(POS_TR).map((k) => '<option value="' + k + '"' + ((w.pos || 'other') === k ? ' selected' : '') + '>' + (POS_TR[k] || 'not set') + '</option>').join('') + '</select><input type="text" data-k="sense" value="' + esc(w.sense || '') + '" placeholder="Which meaning (optional), e.g. to go away" style="flex:1 1 140px;min-width:0"></div>' +
       '<textarea class="fit" rows="1" data-k="note" placeholder="Note (optional)">' + esc(w.note || '') + '</textarea>' +
       '<div class="btnrow"><button class="btn small ghost ecancel" type="button">Cancel</button><button class="btn small primary esave" type="button">Save</button></div>' +
     '</div>';
@@ -1561,6 +1572,7 @@ main .wrap { padding-bottom: calc(104px + env(safe-area-inset-bottom, 0px)); }
     const get = (k) => { const el = card.querySelector('[data-k="' + k + '"]'); return el ? el.value.trim() : ''; };
     const patch = { note: get('note'), example: Object.assign({}, w.example || {}) };
     if (card.querySelector('[data-k="pl"]')) patch.plural = get('pl');
+    if (card.querySelector('[data-k="pos"]')) { patch.pos = get('pos') || 'other'; patch.sense = get('sense'); patch.posChecked = true; }
     LANGS.forEach((l) => { patch[l] = get(l); patch.example[l] = get('ex-' + l); });
     if (isTarget(w.lang)) patch.term = patch[w.lang] || w.term;
     else { patch.source = get('src') || w.term; patch.term = patch.source; }
@@ -1902,6 +1914,36 @@ main .wrap { padding-bottom: calc(104px + env(safe-area-inset-bottom, 0px)); }
       lsSet(SEED_KEY, '1');
     } catch (e) {}
   }
+  // Words saved before word types and meaning hints existed get them once, quietly in the background.
+  let posBusy = false;
+  function posPrompt(batch) {
+    return [INTRO, 'Saved words (JSON): ' + JSON.stringify(batch.map((w) => ({ id: w.id, word: w.term, lang: w.lang,
+        translations: Object.fromEntries(LANGS.filter((l) => w[l]).map((l) => [l, w[l]])), examples: Object.fromEntries(LANGS.filter((l) => (w.example || {})[l]).map((l) => [l, w.example[l]])) }))),
+      'For every word, judging by its translations and example: its part of speech, and, only when the word has more than one common meaning (e.g. leave = to go away / to let something stay behind), which meaning these translations mean, in English, 2 to 5 words, e.g. to go away from.',
+      'Also check the examples: each sentence must contain the word in its own language (that language\'s translation, an inflected form is fine) in that meaning. If any sentence does not (e.g. a Turkish sentence for tütmek that only mentions duman) or examples are missing, write a new natural sentence for every language in ' + JSON.stringify(LANGS) + ', translations of each other, each containing the word; otherwise null.',
+      'Reply with ONLY one JSON array: [{"id": "...", "pos": "noun" | "verb" | "adjective" | "adverb" | "preposition" | "conjunction" | "pronoun" | "interjection" | "phrase" | "other", "sense": "..." or null, "newExample": {"<lang>": "sentence", ...} or null}], one object per word, same order.'].join('\n');
+  }
+  async function backfillPos() {
+    if (posBusy || !state.sample || state.sampleOff || !getToken()) return;
+    const todo = data.words.filter((w) => !w.posChecked && !data.deleted[w.id]);
+    if (!todo.length) return;
+    posBusy = true;
+    try {
+      for (let i = 0; i < todo.length; i += BULK_MAX) {
+        const batch = todo.slice(i, i + BULK_MAX);
+        const arr = await state.sample.json(posPrompt(batch), { modelTier: 'quick', cache: false });
+        for (const r of (Array.isArray(arr) ? arr : [])) {
+          const w = r && wordById(r.id); if (!w || w.posChecked) continue;
+          const patch = { posChecked: true, sense: str(r.sense) };
+          if (POS_TR.hasOwnProperty(r.pos) && !POS_TR[w.pos]) patch.pos = r.pos;
+          else if (!w.pos) patch.pos = 'other';
+          if (r.newExample && typeof r.newExample === 'object' && LANGS.every((l) => str(r.newExample[l]))) patch.example = Object.assign({}, w.example || {}, Object.fromEntries(LANGS.map((l) => [l, str(r.newExample[l])])));
+          await state.db.doc('words/' + w.id).update(patch);
+        }
+      }
+    } catch (err) {}
+    posBusy = false;
+  }
   $('#syncBtn').addEventListener('click', async () => { if (!getToken()) { showTokenCard(); return; } setSyncHint('Backing up…'); await pullFromServer(); await syncNow(); });
 
   // ---------- access token ----------
@@ -1933,7 +1975,7 @@ main .wrap { padding-bottom: calc(104px + env(safe-area-inset-bottom, 0px)); }
       $('#tokenCard').hidden = true; $('#tokenInput').value = ''; $('#tokenMsg').textContent = '';
       state.sampleOff = false; refreshTokenHint();
       toast(me.anthropic ? 'Connected' : 'Connected. Translation also needs ANTHROPIC_API_KEY.');
-      await pullFromServer(); await maybeSeed(); refreshSettings();
+      await pullFromServer(); await maybeSeed(); refreshSettings(); backfillPos();
     } catch (err) {
       lsSet(TOKEN_KEY, prev); $('#tokenMsg').textContent = apiCopy(err.code).replace(/^./, (c) => c.toUpperCase()) + '.';
     } finally { btn.disabled = false; }
@@ -1959,7 +2001,7 @@ main .wrap { padding-bottom: calc(104px + env(safe-area-inset-bottom, 0px)); }
   // fill in the picked languages for words saved before they were picked (20 words per request)
   function fillPrompt(batch) {
     return [INTRO, 'Saved words (JSON): ' + JSON.stringify(batch.map((w) => ({ id: w.id, word: w.term, lang: w.lang, meaning: w.en || w.tr || w[LANGS.find((l) => w[l])] || '', need: LANGS.filter((l) => l !== w.lang && !w[l]) }))),
-      'For every word give its equivalent in each language listed in "need", in dictionary form, plus one natural example sentence in each of those languages.',
+      'For every word give its equivalent in each language listed in "need", in dictionary form, plus one natural example sentence in each of those languages. Every example sentence must contain the word itself in that language (its translation there, an inflected form is fine) in the chosen meaning, e.g. a Turkish sentence for tütmek must use tütmek/tüten, not only duman. ',
       'Language notes: ' + LANGS.map((l) => l + ' = ' + LANG_EN[l]).join('; '),
       'Reply with ONLY one JSON array: [{"id": "...", "<lang>": "equivalent", ..., "example": {"<lang>": "sentence", ...}}], one object per word, same order.'].join('\n');
   }
@@ -2078,7 +2120,7 @@ main .wrap { padding-bottom: calc(104px + env(safe-area-inset-bottom, 0px)); }
   // Updates: look for a new version on start and every time the app comes back to the foreground
   // (an installed iPhone app resumes instead of reloading). A new version applies itself right away
   // unless you're typing or in the middle of a review; then a "Reload" prompt stays until tapped.
-  const APP_VERSION = 'kd-v19';
+  const APP_VERSION = 'kd-v20';
   if ('serviceWorker' in navigator) {
     let reloading = false;
     const busy = () => { const a = document.activeElement; return rev.active || !!(a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && a.value); };
@@ -2107,7 +2149,7 @@ main .wrap { padding-bottom: calc(104px + env(safe-area-inset-bottom, 0px)); }
   (async () => {
     if (!getToken()) { $('#tokenCard').hidden = false; await maybeSeed(); refreshSettings(); return; }
     let me = null; try { me = await api('GET', '/api/me'); } catch (err) { if (err.code === 'unauthorized' || err.code === 'setup') showTokenCard(apiCopy(err.code).replace(/^./, (c) => c.toUpperCase()) + '.'); else setSyncHint(apiCopy(err.code)); }
-    await pullFromServer(); await maybeSeed(); refreshSettings(me);
+    await pullFromServer(); await maybeSeed(); refreshSettings(me); backfillPos();
   })();
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && getToken() && Date.now() - lastPull > 60000) pullFromServer(); });
 })();
