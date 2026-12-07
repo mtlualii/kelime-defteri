@@ -18,6 +18,9 @@ function answerFor0(prompt) {
     const arr = JSON.parse(prompt.match(/Saved words \(JSON\): (\[.*\])/)[1]);
     return arr.map((w) => Object.assign({ id: w.id, example: Object.fromEntries(w.need.map((l) => [l, l + ' sentence.'])) }, Object.fromEntries(w.need.map((l) => [l, l + ':' + (w.meaning || w.word)]))));
   }
+  if (/strongest collocate/.test(prompt)) {
+    return { lang: 'de', langName: 'German', source: '', de: 'treffen', en: 'to make (a decision)', tr: '(karar) vermek', plural: null, pos: 'verb', note: null, why: 'eine Entscheidung treffen', example: { de: 'Wir müssen heute eine Entscheidung treffen.', en: 'We have to make a decision today.', tr: 'Bugün bir karar vermeliyiz.' } };
+  }
   if (/Pick ONE new word/.test(prompt)) {
     return { lang: 'en', langName: 'İngilizce', source: '', en: 'castigate', de: 'tadeln', tr: 'şiddetle kınamak', plural: null, pos: 'verb', note: 'Resmî bir kelime.', why: 'ta\'n ve itab gibi kınama anlatıyor', example: { en: 'He was castigated for his remarks.', de: 'Er wurde für seine Worte getadelt.', tr: 'Sözleri yüzünden şiddetle kınandı.' } };
   }

@@ -111,7 +111,58 @@ export function autoDoc(r, words, today, nowISO, langs, seed) {
     example: Object.fromEntries(langs.map((l) => [l, str(ex[l])])),
     createdAt: nowISO, updatedAt: nowISO,
     due: today, interval: 0, reps: 0, lapses: 0, ease: 2.5, status: 'new', auto: true,
+    ...(seed && seed.id ? { from: seed.id, link: 'related' } : {}),
   };
+}
+
+// ---------- collocations: a word that reaches the two-week step brings its strongest partner word ----------
+
+/** Review interval (days) at which a word earns its collocate: the 14-day step, i.e. its "15th day". */
+export const COLLOC_AT = 14;
+
+/**
+ * Words that have reached COLLOC_AT and have not had their collocate yet. `done` maps word id → record
+ * kept on the server; a word that already has a collocate child counts as done too.
+ */
+export function collocCandidates(words, done = {}) {
+  const parents = new Set((words || []).filter((w) => w && w.link === 'colloc' && w.from).map((w) => w.from));
+  return (words || []).filter((w) => w && w.id && seedKey(w) && (Number(w.interval) || 0) >= COLLOC_AT && !(done && done[w.id] && !done[w.id].retry) && !parents.has(w.id));
+}
+
+/** Prompt asking for the verb, adjective or adverb most often used together with `source`. */
+export function collocPrompt(words, langs, source) {
+  langs = pickLangs(langs);
+  const line = (w) => str(w.term || w.typed) + ' [' + str(w.lang) + '] = ' + str(w.en || w.tr || w[langs.find((l) => w[l])]);
+  return [
+    'You are a precise multilingual dictionary for a language learner. Write notes and explanations in English.',
+    'The learner has now known this word for a while: ' + line(source) + (source.pos ? ' (' + str(source.pos) + ')' : ''),
+    '',
+    'Give its strongest collocate: the ONE verb, adjective or adverb that is most commonly and most naturally used together with it in everyday ' + (LANG_EN[source.lang] ? LANG_EN[source.lang].split(' (')[0] : 'use') + '.',
+    'Pick whichever of the three is the most frequent and most sensible partner for this particular word (e.g. Entscheidung → treffen, decision → make, Regen → stark, sprechen → fließend).',
+    'Use the same language as that word (' + str(source.lang) + '). Give the collocate on its own in dictionary form, not the whole phrase.',
+    '',
+    'These words are already saved, so do not pick any of them, a form of one, or a translation of one; if the strongest collocate is already saved, give the next strongest:',
+    words.slice(0, 300).map((w) => '- ' + line(w)).join('\n'),
+    '',
+    'Reply with ONLY one JSON object and no other text, with exactly these keys:',
+    '{' + fieldsFor(langs)
+      .replace('how this word relates to the learner\'s words', 'the typical phrase with both words, in the word\'s language, e.g. eine Entscheidung treffen')
+      .replace('sentence using the word', 'sentence using both words together') + '}',
+    '',
+    'Target languages: ' + langs.join(', ') + '. Rules: every target language field must be filled. Use natural, modern wording.',
+  ].join('\n');
+}
+
+/** Turns the model's collocate JSON into a word doc linked to `source`. Null when unusable or a duplicate. */
+export function collocDoc(r, words, today, nowISO, langs, source) {
+  const d = autoDoc(r, words, today, nowISO, langs, null);
+  if (!d) return null;
+  const phrase = str(r.why);
+  return Object.assign(d, {
+    id: 'col-' + today + '-' + Math.random().toString(36).slice(2, 8),
+    from: source.id, link: 'colloc',
+    note: ['Goes with \u201c' + str(source.term || source.typed) + '\u201d' + (phrase ? ': ' + phrase : ''), str(r.note)].filter(Boolean).join(' · '),
+  });
 }
 
 const stamp = (w) => String(w.updatedAt || w.createdAt || '');
