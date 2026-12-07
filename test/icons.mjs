@@ -1,6 +1,5 @@
 // Renders the app icons with headless Chromium (uses the app's display font).
-import { createRequire } from 'node:module';
-const { chromium } = createRequire(import.meta.url)('/opt/node-tools/node_modules/playwright');
+import { chromium } from './pw.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 

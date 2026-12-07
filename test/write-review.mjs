@@ -1,6 +1,5 @@
-import { createRequire } from 'node:module';
 import assert from 'node:assert/strict';
-const { chromium } = createRequire(import.meta.url)('/opt/node-tools/node_modules/playwright');
+import { chromium } from './pw.mjs';
 const b = await chromium.launch();
 const ctx = await b.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, locale: 'tr-TR' });
 const p = await ctx.newPage(); const errs = [];

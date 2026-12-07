@@ -1,7 +1,6 @@
 // "Didn't know" on a word known several times: starts over as if new, back tomorrow, not asked again today.
-import { createRequire } from 'node:module';
 import assert from 'node:assert/strict';
-const { chromium } = createRequire(import.meta.url)('/opt/node-tools/node_modules/playwright');
+import { chromium } from './pw.mjs';
 const b = await chromium.launch(); const errs = [];
 const p = await (await b.newContext({ viewport: { width: 390, height: 844 }, locale: 'tr-TR' })).newPage();
 p.on('pageerror', (e) => errs.push(e.message));
@@ -11,7 +10,10 @@ await p.addInitScript(([today]) => {
   localStorage.setItem('kd.token', 'test-sifre');
   localStorage.setItem('kd.settings', JSON.stringify({ v: 2, quiz: 'card', mode: 'word', limit: 20 }));
   localStorage.setItem('kd.data', JSON.stringify({ words: [{ id: 'mr1', term: 'Gewissen', lang: 'de', de: 'das Gewissen', en: 'conscience', tr: 'vicdan', pos: 'noun', example: {},
-    createdAt: '2020-01-01T10:00:00Z', updatedAt: '2099-01-01T10:00:00Z', due: '2020-01-01', interval: 7, reps: 3, lapses: 0, ease: 2.5, status: 'review', lastReview: '2026-11-20', lastResult: 'ok' }], days: {} }));
+    createdAt: '2020-01-01T10:00:00Z', updatedAt: '2099-01-01T10:00:00Z', due: '2020-01-01', interval: 7, reps: 3, lapses: 0, ease: 2.5, status: 'review', lastReview: '2026-11-20', lastResult: 'ok' },
+    // a second due word so the round continues after the miss (the test must not depend on server leftovers)
+    { id: 'mr2', term: 'Zeitpunkt', lang: 'de', de: 'der Zeitpunkt', en: 'point in time', tr: 'an', pos: 'noun', example: {},
+    createdAt: '2020-01-02T10:00:00Z', updatedAt: '2099-01-01T10:00:00Z', due: '2020-01-02', interval: 3, reps: 2, lapses: 0, ease: 2.5, status: 'review', lastReview: '2026-11-20', lastResult: 'ok' }], days: {} }));
 }, [today]);
 
 await p.goto('http://127.0.0.1:8787/#tekrar', { waitUntil: 'networkidle' });

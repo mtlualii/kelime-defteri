@@ -166,6 +166,7 @@ input[type="checkbox"] { width: 20px; height: 20px; accent-color: var(--accent);
 .spk { display: inline-grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; border: 0; background: transparent; color: var(--muted); cursor: pointer; flex: 0 0 auto; padding: 0; }
 .spk:hover { background: var(--accent-soft); color: var(--accent); }
 .spk svg { width: 18px; height: 18px; stroke: currentColor; fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.spk.on { background: var(--accent-soft); color: var(--accent); }
 .spk[hidden] { display: none !important; }
 
 /* Language chips */
@@ -412,6 +413,7 @@ body::before { background: var(--glass); }
 .hdr { background: var(--glass); -webkit-backdrop-filter: saturate(160%) blur(14px); backdrop-filter: saturate(160%) blur(14px); border-bottom: 1px solid color-mix(in srgb, var(--line) 70%, transparent); }
 .hdr .wrap { align-items: center; padding-block: 12px; }
 .brand { display: flex; align-items: center; gap: 10px; font-size: 21px; }
+.brand { min-width: 0; } .brand .bt { min-width: 0; overflow: hidden; text-overflow: ellipsis; } .hright { flex: 0 0 auto; }
 .brand .logo { width: 34px; height: 34px; border-radius: 10px; box-shadow: 0 4px 12px -4px rgba(14,110,100,.55); flex: 0 0 auto; }
 .brand small { margin-left: 0; font-size: 11px; display: block; line-height: 1; margin-top: 3px; }
 .brand .bt { display: grid; line-height: 1.05; }
@@ -783,22 +785,66 @@ main .wrap { padding-bottom: calc(104px + env(safe-area-inset-bottom, 0px)); }
   }
 
   // ---------- speech ----------
+  // iOS Safari is fussy with speechSynthesis: voices arrive late, an utterance spoken right after cancel()
+  // can be dropped, the engine can stay "paused" after the app was in the background, and an utterance
+  // that nobody references can be garbage-collected mid-sentence. speak() works around all of these.
   const canSpeak = typeof window.speechSynthesis !== 'undefined' && typeof window.SpeechSynthesisUtterance !== 'undefined';
-  function speak(text, lang) {
-    if (!canSpeak) return;
-    try {
-      window.speechSynthesis.cancel();
-      const u = new SpeechSynthesisUtterance(nativePart(text).replace(/\s·.*$/, ''));
-      u.lang = TTS_LANG[lang] || lang || 'en-US'; u.rate = 0.92;
-      window.speechSynthesis.speak(u);
-    } catch (e) {}
+  const synth = canSpeak ? window.speechSynthesis : null;
+  let voices = [];
+  const loadVoices = () => { try { voices = synth.getVoices() || []; } catch (e) {} };
+  if (canSpeak) {
+    loadVoices();
+    try { if (synth.addEventListener) synth.addEventListener('voiceschanged', loadVoices); else synth.onvoiceschanged = loadVoices; } catch (e) {}
   }
+  function pickVoice(tag) {
+    if (!voices.length) loadVoices();
+    const norm = (x) => String(x || '').toLowerCase().replace('_', '-');
+    const t = norm(tag), base = t.split('-')[0];
+    const exact = voices.filter((v) => norm(v.lang) === t), near = voices.filter((v) => norm(v.lang).split('-')[0] === base);
+    const list = exact.length ? exact : near;
+    return list.find((v) => v.localService && v.default) || list.find((v) => v.localService) || list[0] || null;
+  }
+  const speech = { u: null, btn: null };   // the live utterance is kept referenced until it ends
+  function markSpk(btn, on) { document.querySelectorAll('.spk.on').forEach((b) => b.classList.remove('on')); if (btn && on) btn.classList.add('on'); }
+  function stopSpeech() { speech.u = null; speech.btn = null; markSpk(null, false); try { synth.cancel(); } catch (e) {} }
+  function speak(text, lang, btn) {
+    if (!canSpeak) return false;
+    const say = nativePart(text).replace(/\s·.*$/, '').trim(); if (!say) return false;
+    const busy = !!(synth.speaking || synth.pending || speech.u);
+    if (btn && busy && speech.btn === btn) { stopSpeech(); return true; }   // tapping the playing button stops it
+    const tag = TTS_LANG[lang] || lang || 'en-US';
+    try { if (synth.paused) synth.resume(); } catch (e) {}
+    if (busy) { speech.u = null; try { synth.cancel(); } catch (e) {} }
+    let tries = 0;
+    const go = () => {
+      tries++;
+      const u = new SpeechSynthesisUtterance(say);
+      u.lang = tag; const v = pickVoice(tag); if (v) u.voice = v; u.rate = 0.92;
+      let started = false;
+      speech.u = u; speech.btn = btn || null;
+      u.onstart = () => { started = true; if (speech.u === u) markSpk(btn, true); };
+      u.onend = () => { if (speech.u === u) { speech.u = null; speech.btn = null; markSpk(null, false); } };
+      u.onerror = (ev) => { if (speech.u !== u) return; if (!started && tries < 2 && !/interrupted|canceled/.test(ev && ev.error)) { retry(); return; } u.onend(); };
+      const retry = () => { try { synth.cancel(); } catch (e) {} setTimeout(go, 120); };
+      try { synth.speak(u); } catch (e) {}
+      // WebKit sometimes swallows an utterance without any event: try once more, then say so
+      setTimeout(() => {
+        if (started || speech.u !== u || synth.speaking) return;
+        if (tries < 2) retry();
+        else { stopSpeech(); toast("Couldn't play the sound. Is silent mode on or the volume down?"); }
+      }, 1500);
+    };
+    // right after cancel() iOS drops a new utterance, so wait a moment; otherwise speak inside the tap
+    if (busy) setTimeout(go, 100); else go();
+    return true;
+  }
+  if (canSpeak) document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') stopSpeech(); });
   const spkHTML = (text, lang) => canSpeak && text ? '<button class="spk" type="button" data-say="' + esc(text) + '" data-lang="' + esc(lang) + '" aria-label="Read aloud">' + SPK_SVG + '</button>' : '';
   document.addEventListener('click', (e) => {
     const b = e.target.closest('.spk'); if (!b) return;
     e.stopPropagation(); e.preventDefault();
     const from = b.dataset.from ? $(b.dataset.from) : null;
-    speak(from ? from.value : b.dataset.say, b.dataset.lang);
+    speak(from ? from.value : b.dataset.say, b.dataset.lang, b);
   }, true);
 
   function allWords() { return state.local.concat(state.words); }

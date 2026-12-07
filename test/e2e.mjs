@@ -1,8 +1,7 @@
 // End-to-end run against `wrangler dev` (port 8787) + the mock Anthropic server (port 9797).
-import { createRequire } from 'node:module';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-const { chromium } = createRequire(import.meta.url)('/opt/node-tools/node_modules/playwright');
+import { chromium } from './pw.mjs';
 
 const BASE = 'http://127.0.0.1:8787';
 const TOKEN = 'test-sifre';
@@ -30,7 +29,7 @@ const ctx = await browser.newContext({ viewport: { width: 400, height: 800 }, de
 const page = await ctx.newPage();
 const errors = [];
 page.on('pageerror', (e) => errors.push('pageerror: ' + e.message));
-page.on('console', (m) => { if (m.type() === 'error' && !/status of 401/.test(m.text())) errors.push('console: ' + m.text()); });   // the deliberate wrong-password request logs a 401
+page.on('console', (m) => { if (m.type() === 'error' && !/status of 401|net::ERR_/.test(m.text())) errors.push('console: ' + m.text()); });   // the deliberate wrong-password request logs a 401; web fonts may be unreachable offline
 
 await page.goto(BASE + '/', { waitUntil: 'networkidle' });
 await page.waitForFunction(() => document.querySelector('#count').textContent.startsWith('6 words'), null, { timeout: 10000 });

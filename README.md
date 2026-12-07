@@ -30,8 +30,12 @@ seçtiğin dillerde (en çok konuşulan 10 dil + Almanca, Türkçe; varsayılan 
 npm install
 cp .dev.vars.example .dev.vars   # APP_TOKEN, ANTHROPIC_API_KEY
 npm run dev                      # http://127.0.0.1:8787
-node test/remind-test.mjs && node test/push-test.mjs && node test/autoword-test.mjs && node test/colloc-test.mjs && node test/arabic-test.mjs
+npm test                         # tüm regresyon testleri (~75 sn); `npm test -- tts` yalnızca isminde tts geçenler
 ```
+
+**Kural:** her değişiklik birleştirilmeden önce `npm test` geçmeli. GitHub'daki "Regression tests" işi her PR'da
+aynı testleri çalıştırır; kırmızıyken birleştirilmez. Yeni özellik kendi testini `test/run.mjs` listesine ekler,
+eski testler silinmez/gevşetilmez. Ayrıntı: `CLAUDE.md`.
 
 `public/index.html` elle düzenlenir; `port.py` yalnızca ilk taşımada kullanıldı.
 
