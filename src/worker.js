@@ -12,7 +12,7 @@ import Anthropic from '@anthropic-ai/sdk';
 import { buildPushPayload } from '@block65/webcrypto-web-push';
 import { todayIn, timeIn, remindDue, validTime, dueWords, reminderText } from './remind.js';
 import { parseJSON } from './util.js';
-import { shouldAutoAdd, autoWordPrompt, autoDoc, pickSeed, mergeData, collocCandidates, collocPrompt, collocDoc, ALL_LANGS, DEFAULT_LANGS } from './autoword.js';
+import { shouldAutoAdd, autoWordPrompt, autoDoc, pickSeed, mergeData, collocCandidates, collocPrompt, collocDoc, arabicAutoWords, ALL_LANGS, DEFAULT_LANGS } from './autoword.js';
 
 const JSON_HEADERS = { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' };
 const json = (obj, status = 200) => new Response(JSON.stringify(obj), { status, headers: JSON_HEADERS });
@@ -123,6 +123,37 @@ export class Store extends DurableObject {
     return { added: added.map((d) => ({ term: d.term, from: d.from })), pending: Math.max(0, todo.length - max) };
   }
 
+  /**
+   * One-time cleanup (Ali, 2026-12-07): deletes the Arabic words the app had added by itself (word of the
+   * day / collocate). Arabic words Ali typed in himself stay. Tombstones make the phone drop them on its
+   * next sync; their Arabic parents get a fresh, non-Arabic collocate. Runs once, from the cron.
+   */
+  async cleanArabicAuto({ now = Date.now() } = {}) {
+    if (await this.ctx.storage.get('arCleanup')) return null;
+    const data = await this.getData();
+    const gone = arabicAutoWords(data.words);
+    const at = new Date(now).toISOString();
+    if (gone.length) {
+      const ids = new Set(gone.map((w) => w.id));
+      data.words = data.words.filter((w) => !ids.has(w.id));
+      data.deleted = Object.assign({}, data.deleted || {});
+      gone.forEach((w) => { data.deleted[w.id] = at; });
+      data.syncedAt = at;
+      await this.ctx.storage.put('data', data);
+      const done = (await this.ctx.storage.get('collocDone')) || {};
+      gone.forEach((w) => { if (w.link === 'colloc' && w.from) delete done[w.from]; });
+      await this.ctx.storage.put('collocDone', done);
+    }
+    const rec = { at, removed: gone.map((w) => ({ id: w.id, term: w.term, meaning: w.tr || w.en || w.de || '', from: w.from || null })) };
+    await this.ctx.storage.put('arCleanup', rec);
+    if (gone.length) {
+      const body = 'Removed ' + gone.length + ' Arabic word' + (gone.length > 1 ? 's' : '') + ' the app had added: ' + gone.map((w) => w.term).join(', ');
+      for (const entry of Object.values(await this.listSubs())) { try { await this.sendTo(entry, { title: 'Word Notebook', body, url: '/#liste', tag: 'kd-ar-cleanup' }); } catch (e) { console.error('ar-cleanup push', e && e.message); } }
+    }
+    console.log('ar-cleanup', JSON.stringify(rec));
+    return rec;
+  }
+
   /** VAPID key pair, generated once. publicKey = base64url raw P-256 point, privateKey = JWK `d`. */
   async getVapid() {
     let v = await this.ctx.storage.get('vapid');
@@ -152,6 +183,8 @@ export class Store extends DurableObject {
     return Object.keys(subs).length;
   }
 
+  async getCleanup() { return (await this.ctx.storage.get('arCleanup')) || null; }
+
   async lastRemind() { return (await this.ctx.storage.get('lastRemind')) || null; }
 
   async sendTo(entry, message) {
@@ -174,6 +207,7 @@ export class Store extends DurableObject {
    * reaches the chosen time. reset: forget which phones already had today's run (tests).
    */
   async tick({ now = Date.now(), reset = false } = {}) {
+    try { await this.cleanArabicAuto({ now }); } catch (e) { console.error('ar-cleanup', e && e.message); }
     try { const c = await this.collocations({ now }); if (c.added.length) console.log('colloc', JSON.stringify(c)); } catch (e) { console.error('colloc', e && e.message); }
     const settings = await this.getSettings();
     const subs = await this.listSubs();
@@ -353,6 +387,7 @@ async function api(req, env, url) {
     try { return json(await s.collocations({ dry: method === 'GET', max: Math.min(20, Number(url.searchParams.get('max')) || 3) })); }
     catch (e) { console.error('colloc error', e && e.message); return fail(502, 'upstream', 'Could not create collocations.'); }
   }
+  if (path === '/api/ar-cleanup' && method === 'GET') return json({ cleanup: await s.getCleanup() });
   if (path === '/api/subscribe' && method === 'POST') {
     const body = await readBody(req);
     const sub = body && body.subscription;

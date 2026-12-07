@@ -8,6 +8,23 @@ export const DEFAULT_LANGS = ['de', 'en', 'tr'];
 const pickLangs = (langs) => { const v = ALL_LANGS.filter((l) => (langs || []).includes(l)); return v.length ? v : DEFAULT_LANGS; };
 const str = (v) => (v === null || v === undefined || v === 'null') ? '' : String(v).trim();
 
+// Ali's rule: words the app adds by itself are never Arabic. Arabic words only come from him, by hand.
+const NO_AUTO = new Set(['ar']);
+export const isArabic = (w) => !!w && (str(w.lang).toLowerCase() === 'ar' || /^arabic$/i.test(str(w.langName)));
+/** Language an auto word should be in, starting from `lang`: the same one, unless it is Arabic; then his first non-Arabic language. */
+export function autoLang(lang, langs) {
+  lang = str(lang).toLowerCase();
+  if (lang && !NO_AUTO.has(lang)) return lang;
+  return pickLangs(langs).find((l) => !NO_AUTO.has(l)) || 'de';
+}
+// Ali, 2026-12-07: no very easy words, even frequent ones. Shared by both prompts.
+const LEVEL_RULE = 'Level: B1 or higher. NEVER give a very easy A1/A2 noun, adjective or adverb, however common it is (e.g. the noun die Adresse, rechts/links/right/left, gut, groß); if the obvious choice is that easy, pick the next one that is at least B1. Verbs are the exception: a verb is always fine, even an easy one (e.g. treffen, machen), though prefer a less basic verb when one fits as well.';
+const langNameOf = (l) => (LANG_EN[l] || l).split(' (')[0];
+/** Words the app added by itself (word of the day or collocate) that are Arabic: removed once, on Ali's request. */
+export function arabicAutoWords(words) {
+  return (words || []).filter((w) => w && w.id && isArabic(w) && (w.auto || w.from || w.link));
+}
+
 /** Local calendar day before `today` (YYYY-MM-DD). */
 export function dayBefore(today) {
   const d = new Date(today + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() - 1);
@@ -71,7 +88,10 @@ export function autoWordPrompt(words, langs, seed) {
     'Today\'s starting word, picked at random from the learner\'s notebook: ' + (seed ? line(seed) : '(none)'),
     '',
     'Pick ONE new word for them to learn today that is close to that starting word: the same topic or everyday situation, a word that often appears next to it, or a near neighbour in meaning. Stay with the starting word\'s own subject; do not drift to abstract or philosophical concepts unless the starting word itself is one.',
-    'Use the same language as the starting word (' + str(seed && seed.lang) + ') and a similar level of difficulty.',
+    ...(seed && isArabic(seed)
+      ? ['The starting word is Arabic, but NEVER give an Arabic word: give a ' + langNameOf(autoLang('ar', langs)) + ' word (lang ' + autoLang('ar', langs) + ') close to its meaning' + (seed[autoLang('ar', langs)] ? ' (' + str(seed[autoLang('ar', langs)]) + ')' : '') + '.']
+      : ['Use the same language as the starting word (' + str(seed && seed.lang) + '). Never give an Arabic word.']),
+    LEVEL_RULE,
     '',
     'For reference only, so you do not repeat them, these are all the words they have saved (word [language] = meaning):',
     list.join('\n'),
@@ -91,6 +111,7 @@ export function autoDoc(r, words, today, nowISO, langs, seed) {
   langs = pickLangs(langs);
   if (!r || typeof r !== 'object') return null;
   const lang = str(r.lang).toLowerCase().slice(0, 3) || 'en';
+  if (NO_AUTO.has(lang) || isArabic(r)) return null;   // never add an Arabic word by itself
   const vals = Object.fromEntries(langs.map((l) => [l, str(r[l])]));
   if (langs.some((l) => !vals[l])) return null;
   const en = vals.en || vals[langs[0]];
@@ -133,13 +154,17 @@ export function collocCandidates(words, done = {}) {
 export function collocPrompt(words, langs, source) {
   langs = pickLangs(langs);
   const line = (w) => str(w.term || w.typed) + ' [' + str(w.lang) + '] = ' + str(w.en || w.tr || w[langs.find((l) => w[l])]);
+  const out = autoLang(source.lang, langs);
+  const ar = isArabic(source);
   return [
     'You are a precise multilingual dictionary for a language learner. Write notes and explanations in English.',
     'The learner has now known this word for a while: ' + line(source) + (source.pos ? ' (' + str(source.pos) + ')' : ''),
+    ...(ar ? ['It is an Arabic word. NEVER give an Arabic word: work with its ' + langNameOf(out) + ' equivalent' + (source[out] ? ' "' + str(source[out]) + '"' : '') + ' instead.'] : []),
     '',
-    'Give its strongest collocate: the ONE verb, adjective or adverb that is most commonly and most naturally used together with it in everyday ' + (LANG_EN[source.lang] ? LANG_EN[source.lang].split(' (')[0] : 'use') + '.',
+    'Give its strongest collocate: the ONE verb, adjective or adverb that is most commonly and most naturally used together with it in everyday ' + (LANG_EN[out] ? langNameOf(out) : 'use') + '.',
     'Pick whichever of the three is the most frequent and most sensible partner for this particular word (e.g. Entscheidung → treffen, decision → make, Regen → stark, sprechen → fließend).',
-    'Use the same language as that word (' + str(source.lang) + '). Give the collocate on its own in dictionary form, not the whole phrase.',
+    'Use ' + (ar ? langNameOf(out) + ' (' + out + ')' : 'the same language as that word (' + str(source.lang) + ')') + '. Give the collocate on its own in dictionary form, not the whole phrase.',
+    LEVEL_RULE,
     '',
     'These words are already saved, so do not pick any of them, a form of one, or a translation of one; if the strongest collocate is already saved, give the next strongest:',
     words.slice(0, 300).map((w) => '- ' + line(w)).join('\n'),

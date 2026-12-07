@@ -18,7 +18,8 @@ const r = { lang: 'en', en: 'castigate', de: 'tadeln', tr: 'kınamak', pos: 'ver
 const d = autoDoc(r, data.words, '2026-11-14', '2026-11-14T05:35:00.000Z');
 assert.equal(d.term, 'castigate'); assert.equal(d.auto, true); assert.equal(d.due, '2026-11-14'); assert.match(d.note, /^Word of the day: kınama/);
 assert.equal(autoDoc(r, [w({ term: 'castigate' })], '2026-11-14', 'n'), null, 'duplicate rejected');
-assert.equal(autoDoc({ lang: 'ar', source: 'لوم (levm)', en: 'blame', de: 'der Tadel', tr: 'kınama' }, [], 't', 'n').term, 'لوم (levm)');
+assert.equal(autoDoc({ lang: 'fr', source: 'le blâme', en: 'blame', de: 'der Tadel', tr: 'kınama' }, [], 't', 'n').term, 'le blâme');
+assert.equal(autoDoc({ lang: 'ar', source: 'لوم (levm)', en: 'blame', de: 'der Tadel', tr: 'kınama' }, [], 't', 'n'), null, 'never an Arabic auto word');
 assert.equal(autoDoc({ lang: 'en', en: '', de: 'x', tr: 'y' }, [], 't', 'n'), null);
 assert.match(autoWordPrompt(data.words), /Pick ONE new word/);
 // merge keeps server-only words, applies tombstones and newer copies
