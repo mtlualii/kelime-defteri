@@ -1,12 +1,11 @@
-import { createRequire } from 'node:module';
 import assert from 'node:assert/strict';
-const { chromium } = createRequire(import.meta.url)('/opt/node-tools/node_modules/playwright');
+import { chromium } from './pw.mjs';
 const pick = async (pg, l) => { if (!(await pg.$eval('#langDD', (d) => d.open))) await pg.click('#langDD > summary'); await pg.click('#langToggles button[data-l="' + l + '"]'); };
 await fetch('http://127.0.0.1:8787/api/settings', { method: 'POST', headers: { authorization: 'Bearer test-sifre', 'content-type': 'application/json' }, body: JSON.stringify({ langs: ['de', 'en', 'tr'] }) });   // start from the defaults
 const b = await chromium.launch(); const errs = [];
 const ctx = await b.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, locale: 'tr-TR' });
 const p = await ctx.newPage(); p.on('pageerror', (e) => errs.push(e.message));
-await p.addInitScript(() => { localStorage.setItem('kd.token', 'test-sifre'); window.__said = []; const S = window.SpeechSynthesisUtterance; window.speechSynthesis.speak = (u) => window.__said.push([u.text, u.lang]); });
+await p.addInitScript(() => { localStorage.setItem('kd.token', 'test-sifre'); window.__said = []; const S = window.SpeechSynthesisUtterance; window.speechSynthesis.speak = (u) => { window.__said.push([u.text, u.lang]); setTimeout(() => u.onstart && u.onstart(), 10); setTimeout(() => u.onend && u.onend(), 30); }; });
 await p.goto('http://127.0.0.1:8787/', { waitUntil: 'networkidle' });
 assert.equal(await p.$('#langSel'), null, 'source-language picker removed');
 // result form: example speaker reads the field

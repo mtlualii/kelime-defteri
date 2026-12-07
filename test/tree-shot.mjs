@@ -1,7 +1,6 @@
 // Connected words: open a word, see its tree, tap a linked word to jump to it.
-import { createRequire } from 'node:module';
 import assert from 'node:assert/strict';
-const { chromium } = createRequire(import.meta.url)('/opt/node-tools/node_modules/playwright');
+import { chromium } from './pw.mjs';
 const b = await chromium.launch(); const errs = [];
 const p = await (await b.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 })).newPage();
 p.on('pageerror', (e) => errs.push(e.message));

@@ -5,13 +5,15 @@
   "type": "module",
   "scripts": {
     "dev": "wrangler dev --test-scheduled",
-    "deploy": "wrangler deploy"
+    "deploy": "wrangler deploy",
+    "test": "node test/run.mjs"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.6.0",
     "@block65/webcrypto-web-push": "^2.0.0"
   },
   "devDependencies": {
-    "wrangler": "^4.158.0"
+    "wrangler": "^4.158.0",
+    "playwright": "1.63.0"
   }
 }
