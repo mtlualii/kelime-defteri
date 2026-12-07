@@ -18,7 +18,7 @@ export function autoLang(lang, langs) {
   return pickLangs(langs).find((l) => !NO_AUTO.has(l)) || 'de';
 }
 // Ali, 2026-12-07: no very easy words, even frequent ones. Shared by both prompts.
-const LEVEL_RULE = 'Level: B1 or higher. NEVER give a very easy A1/A2 word, however common it is (e.g. the noun die Adresse, rechts/links/right/left, gut, groß, machen, haben, gehen, sein); if the obvious choice is that easy, pick the next one that is at least B1.';
+const LEVEL_RULE = 'Level: B1 or higher. NEVER give a very easy A1/A2 noun, adjective or adverb, however common it is (e.g. the noun die Adresse, rechts/links/right/left, gut, groß); if the obvious choice is that easy, pick the next one that is at least B1. Verbs are the exception: a verb is always fine, even an easy one (e.g. treffen, machen), though prefer a less basic verb when one fits as well.';
 const langNameOf = (l) => (LANG_EN[l] || l).split(' (')[0];
 /** Words the app added by itself (word of the day or collocate) that are Arabic: removed once, on Ali's request. */
 export function arabicAutoWords(words) {

@@ -21,6 +21,6 @@ const out = mergeData({ words: [tandi], deleted: { a1: '2026-12-07T15:00:00Z' } 
 assert.deepEqual(out.words.map((w) => w.id), ['m1']);
 console.log('arabic OK');
 // no very easy (A1/A2) auto words
-assert.match(autoWordPrompt([tandi], L, tandi), /B1 or higher. NEVER give a very easy A1\/A2 word/);
+assert.match(autoWordPrompt([tandi], L, tandi), /B1 or higher. NEVER give a very easy A1\/A2 noun, adjective or adverb.*Verbs are the exception/);
 assert.match(collocPrompt([tandi], L, tandi), /B1 or higher/);
 console.log('level OK');
