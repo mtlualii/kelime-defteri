@@ -1,0 +1,68 @@
+// Meaning hints are in the word's own language (so the review card does not give the answer away),
+// and old English hints are rewritten once. Against `wrangler dev` (8787) + the mock Anthropic server (9797).
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import { chromium } from './pw.mjs';
+const BASE = 'http://127.0.0.1:8787';
+const api = async (m, p, b) => { const r = await fetch(BASE + p, { method: m, headers: { authorization: 'Bearer test-sifre', 'content-type': 'application/json' }, body: b ? JSON.stringify(b) : undefined }); return { status: r.status, json: await r.json() }; };
+const t = '2026-11-01T10:00:00Z';
+const today = new Date().toISOString().slice(0, 10);
+const w = (id, term, lang, sense, extra) => Object.assign({ id, term, lang, en: 'en:' + term, de: 'de:' + term, tr: 'tr:' + term, pos: 'verb', posChecked: true, sense,
+  example: { en: 'Ex ' + term + '.', de: 'Bsp ' + term + '.', tr: 'Örn ' + term + '.' }, due: today, interval: 0, reps: 0, createdAt: t, updatedAt: t }, extra);
+await api('DELETE', '/api/sync');
+await api('POST', '/api/sync', { words: [
+  w('a', 'verlassen', 'de', 'to go away from'),                  // old English hint on a German word
+  w('b', 'yüz', 'tr', 'face', { pos: 'noun' }),                    // old English hint on a Turkish word
+  w('c', 'leave', 'en', 'to go away from'),                       // English word: English hint stays
+  w('d', 'aufgeben', 'de', 'nicht weitermachen', { senseNative: true }),   // already in its own language: not touched
+  w('e', 'Tisch', 'de', '', { pos: 'noun' }),                     // no hint: nothing to do
+], days: {}, deleted: {} });
+
+fs.mkdirSync('test/out', { recursive: true });
+const browser = await chromium.launch();
+const ctx = await browser.newContext({ viewport: { width: 400, height: 800 }, deviceScaleFactor: 1 });
+await ctx.addInitScript(() => { localStorage.setItem('kd.token', 'test-sifre'); localStorage.setItem('kd.seeded', '1'); });
+const page = await ctx.newPage();
+const errors = []; page.on('pageerror', (e) => errors.push(e.message));
+await page.goto(BASE + '/#liste', { waitUntil: 'networkidle' });
+await page.waitForFunction(() => [...document.querySelectorAll('.list .word .sense')].some((e) => e.textContent === 'weggehen von'), null, { timeout: 15000 });
+const hints = await page.$$eval('.list .word', (els) => Object.fromEntries(els.map((e) => [e.querySelector('.term').firstChild.textContent.trim(), e.querySelector('.sense')?.textContent || null])));
+assert.equal(hints.verlassen, 'weggehen von', 'German word gets a German hint');
+assert.equal(hints['yüz'], 'insanın yüzü', 'Turkish word gets a Turkish hint');
+assert.equal(hints.leave, 'to go away from');
+assert.equal(hints.aufgeben, 'nicht weitermachen', 'a hint already in its own language stays');
+assert.equal(hints.Tisch, null);
+await page.screenshot({ path: 'test/out/sense-list.png' });
+
+// it reaches the server and is done only once
+await page.waitForTimeout(2500);
+const sv = (await api('GET', '/api/sync')).json.data.words;
+const by = Object.fromEntries(sv.map((x) => [x.id, x]));
+assert.equal(by.a.sense, 'weggehen von'); assert.equal(by.a.senseNative, true);
+assert.equal(by.b.sense, 'insanın yüzü');
+assert.equal(by.a.example.de, 'Bsp verlassen.', 'rewriting the hint leaves the examples alone');
+const before = (await (await fetch('http://127.0.0.1:9797/__seen')).json()).length;
+await page.reload({ waitUntil: 'networkidle' }); await page.waitForTimeout(1500);
+const seen = await (await fetch('http://127.0.0.1:9797/__seen')).json();
+assert.equal(seen.length, before, 'no second rewrite after reload');
+
+// a new lookup asks for the hint in the word's own language
+await page.goto(BASE + '/#ekle'); await page.waitForSelector('#term');
+await page.fill('#term', 'Gelassenheit'); await page.click('#translateBtn');
+await page.waitForSelector('#saveBtn', { state: 'visible' });
+const asked = (await (await fetch('http://127.0.0.1:9797/__seen')).json()).filter((x) => x.senseOwn !== undefined);
+assert.ok(asked.length && asked.every((x) => x.senseOwn === true), 'every prompt asking for a hint asks for it in the word\'s own language');
+
+// a hint typed in Edit is kept as typed
+await page.goto(BASE + '/#liste'); await page.waitForSelector('#all .word');
+const card = page.locator('#all .word', { hasText: 'Tisch' }).first();
+await card.click(); await card.locator('.edit-btn').click();
+await card.locator('input[data-k="sense"]').fill('Möbelstück');
+await card.locator('.esave').click();
+await page.waitForFunction(() => [...document.querySelectorAll('.list .word')].some((e) => /Tisch/.test(e.textContent) && e.querySelector('.sense')?.textContent === 'Möbelstück'));
+await page.waitForTimeout(2500);
+const e2 = (await api('GET', '/api/sync')).json.data.words.find((x) => x.id === 'e');
+assert.equal(e2.sense, 'Möbelstück'); assert.equal(e2.senseNative, true);
+assert.deepEqual(errors, []);
+await browser.close();
+console.log('sense e2e OK');

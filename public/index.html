@@ -926,10 +926,13 @@ main .wrap { padding-bottom: calc(104px + env(safe-area-inset-bottom, 0px)); }
     langFields(),
     LANGS.includes('de') ? ' "plural": "for a German noun its plural with article, e.g. die Tische; otherwise null",' : ' "plural": null,',
     ' "pos": "noun" | "verb" | "adjective" | "adverb" | "preposition" | "conjunction" | "pronoun" | "interjection" | "phrase" | "other": the part of speech of the meaning you chose. If the word can be several (e.g. practice is a noun and a verb), pick the most common everyday one and make every translation and the example that same part of speech, e.g. a verb gives verbs in all languages.",',
-    ' "sense": "only when the word has more than one common meaning (e.g. leave = to go away / to let something stay behind): which meaning you chose, in English, 2 to 5 words, e.g. to go away from; otherwise null",',
+    ' "sense": "only when the word has more than one common meaning (e.g. leave = to go away / to let something stay behind): which meaning you chose, ' + SENSE_RULE + '; otherwise null",',
     ' "note": "one short note in English (at most 12 words) about usage, register or a common confusion; or null",',
     exampleField(),
   ].join('\n'); }
+  // The meaning hint sits next to the word on the review card, so it must not give the answer away:
+  // it is written in the word's own language, like a monolingual dictionary, never as a translation.
+  const SENSE_RULE = 'written in the word\'s OWN language (the source language, never English or another target language unless the word itself is in it), 2 to 6 words, like a short gloss in a monolingual dictionary that tells the meanings apart. It must not contain the word itself or any of its translations, so it does not give the answer away. E.g. English leave: to go away from; German verlassen: weggehen von; Turkish yüz: insanın yüzü; for a language with another script (Arabic, Persian, Russian...) write it in that language in Latin letters, e.g. Arabic ʿayn: ʿuḍw al-baṣar';
   const INTRO = 'You are a precise multilingual dictionary for a language learner. Write notes and explanations in English.';
   const RULES_ = () => 'Target languages: ' + LANGS.join(', ') + '. Rules: every target language field must always be filled, whatever the source language (also the source language itself, in dictionary form). If the input has several meanings, use the most common everyday one. Every example sentence must contain the word itself in that language (its translation there, an inflected form is fine) in the chosen meaning, e.g. a Turkish sentence for tütmek must use tütmek/tüten, not only duman. Use natural, modern wording.';
 
@@ -1113,7 +1116,7 @@ main .wrap { padding-bottom: calc(104px + env(safe-area-inset-bottom, 0px)); }
     return {
       term: target ? vals[d.lang] : source, lang: d.lang, langName: d.langName || '', typed: d.typed, source: target ? '' : source,
       ...Object.fromEntries(LANGS.map((l) => [l, vals[l] || ''])),
-      plural: vals.plural || '', pos: d.pos, sense: d.sense || '', posChecked: true, note: vals.note || '',
+      plural: vals.plural || '', pos: d.pos, sense: d.sense || '', senseNative: true, posChecked: true, note: vals.note || '',
       example: Object.fromEntries(LANGS.map((l) => [l, (vals.ex || {})[l] || ''])),
       createdAt: new Date().toISOString(),
       // spaced-repetition state: a new word is due today
@@ -1607,7 +1610,7 @@ main .wrap { padding-bottom: calc(104px + env(safe-area-inset-bottom, 0px)); }
       rows.map(([k, cls, c, v, ph]) => '<div class="trow"' + (k === 'pl' ? ' data-lg="de"' : isTarget(k) ? ' data-lg="' + k + '"' : '') + '><span class="' + cls + '"' + (k === 'pl' ? ' style="opacity:.55"' : '') + '>' + esc(c) + '</span><textarea class="fit one" rows="1" data-k="' + k + '" placeholder="' + esc(ph) + '">' + esc(v || '') + '</textarea></div>').join('') +
       '<div class="row" style="justify-content:space-between;margin:4px 0 -4px"><label class="lbl" style="margin:0">Example sentence</label>' + (state.sample && !state.sampleOff ? '<button class="linkish egen" type="button">Generate example</button>' : '') + '</div>' +
       LANGS.map((l) => '<div class="ex" data-lg="' + l + '"><span class="chip ' + l + '">' + l.toUpperCase() + '</span><textarea class="fit" data-k="ex-' + l + '" rows="2">' + esc(w.example && w.example[l] || '') + '</textarea></div>').join('') +
-      '<div class="row" style="gap:8px;align-items:center"><label class="lbl" style="margin:0">Word type</label><select data-k="pos">' + Object.keys(POS_TR).map((k) => '<option value="' + k + '"' + ((w.pos || 'other') === k ? ' selected' : '') + '>' + (POS_TR[k] || 'not set') + '</option>').join('') + '</select><input type="text" data-k="sense" value="' + esc(w.sense || '') + '" placeholder="Which meaning (optional), e.g. to go away" style="flex:1 1 140px;min-width:0"></div>' +
+      '<div class="row" style="gap:8px;align-items:center"><label class="lbl" style="margin:0">Word type</label><select data-k="pos">' + Object.keys(POS_TR).map((k) => '<option value="' + k + '"' + ((w.pos || 'other') === k ? ' selected' : '') + '>' + (POS_TR[k] || 'not set') + '</option>').join('') + '</select><input type="text" data-k="sense" value="' + esc(w.sense || '') + '" placeholder="Which meaning, in the word\'s own language (optional)" style="flex:1 1 140px;min-width:0"></div>' +
       '<textarea class="fit" rows="1" data-k="note" placeholder="Note (optional)">' + esc(w.note || '') + '</textarea>' +
       '<div class="btnrow"><button class="btn small ghost ecancel" type="button">Cancel</button><button class="btn small primary esave" type="button">Save</button></div>' +
     '</div>';
@@ -1618,7 +1621,7 @@ main .wrap { padding-bottom: calc(104px + env(safe-area-inset-bottom, 0px)); }
     const get = (k) => { const el = card.querySelector('[data-k="' + k + '"]'); return el ? el.value.trim() : ''; };
     const patch = { note: get('note'), example: Object.assign({}, w.example || {}) };
     if (card.querySelector('[data-k="pl"]')) patch.plural = get('pl');
-    if (card.querySelector('[data-k="pos"]')) { patch.pos = get('pos') || 'other'; patch.sense = get('sense'); patch.posChecked = true; }
+    if (card.querySelector('[data-k="pos"]')) { patch.pos = get('pos') || 'other'; patch.sense = get('sense'); patch.senseNative = true; patch.posChecked = true; }
     LANGS.forEach((l) => { patch[l] = get(l); patch.example[l] = get('ex-' + l); });
     if (isTarget(w.lang)) patch.term = patch[w.lang] || w.term;
     else { patch.source = get('src') || w.term; patch.term = patch.source; }
@@ -1965,14 +1968,14 @@ main .wrap { padding-bottom: calc(104px + env(safe-area-inset-bottom, 0px)); }
   function posPrompt(batch) {
     return [INTRO, 'Saved words (JSON): ' + JSON.stringify(batch.map((w) => ({ id: w.id, word: w.term, lang: w.lang,
         translations: Object.fromEntries(LANGS.filter((l) => w[l]).map((l) => [l, w[l]])), examples: Object.fromEntries(LANGS.filter((l) => (w.example || {})[l]).map((l) => [l, w.example[l]])) }))),
-      'For every word, judging by its translations and example: its part of speech, and, only when the word has more than one common meaning (e.g. leave = to go away / to let something stay behind), which meaning these translations mean, in English, 2 to 5 words, e.g. to go away from.',
+      'For every word, judging by its translations and example: its part of speech, and, only when the word has more than one common meaning (e.g. leave = to go away / to let something stay behind), which meaning these translations mean, ' + SENSE_RULE + '. The word\'s language is its "lang".',
       'Also check the examples: each sentence must contain the word in its own language (that language\'s translation, an inflected form is fine) in that meaning. If any sentence does not (e.g. a Turkish sentence for tütmek that only mentions duman) or examples are missing, write a new natural sentence for every language in ' + JSON.stringify(LANGS) + ', translations of each other, each containing the word; otherwise null.',
       'Reply with ONLY one JSON array: [{"id": "...", "pos": "noun" | "verb" | "adjective" | "adverb" | "preposition" | "conjunction" | "pronoun" | "interjection" | "phrase" | "other", "sense": "..." or null, "newExample": {"<lang>": "sentence", ...} or null}], one object per word, same order.'].join('\n');
   }
   async function backfillPos() {
     if (posBusy || !state.sample || state.sampleOff || !getToken()) return;
     const todo = data.words.filter((w) => !w.posChecked && !data.deleted[w.id]);
-    if (!todo.length) return;
+    if (!todo.length) { backfillSense(); return; }
     posBusy = true;
     try {
       for (let i = 0; i < todo.length; i += BULK_MAX) {
@@ -1980,7 +1983,7 @@ main .wrap { padding-bottom: calc(104px + env(safe-area-inset-bottom, 0px)); }
         const arr = await state.sample.json(posPrompt(batch), { modelTier: 'quick', cache: false });
         for (const r of (Array.isArray(arr) ? arr : [])) {
           const w = r && wordById(r.id); if (!w || w.posChecked) continue;
-          const patch = { posChecked: true, sense: str(r.sense) };
+          const patch = { posChecked: true, sense: str(r.sense), senseNative: true };
           if (POS_TR.hasOwnProperty(r.pos) && !POS_TR[w.pos]) patch.pos = r.pos;
           else if (!w.pos) patch.pos = 'other';
           if (r.newExample && typeof r.newExample === 'object' && LANGS.every((l) => str(r.newExample[l]))) patch.example = Object.assign({}, w.example || {}, Object.fromEntries(LANGS.map((l) => [l, str(r.newExample[l])])));
@@ -1989,6 +1992,32 @@ main .wrap { padding-bottom: calc(104px + env(safe-area-inset-bottom, 0px)); }
       }
     } catch (err) {}
     posBusy = false;
+    backfillSense();
+  }
+  // Hints written before v23 were in English, which gave the answer away: rewrite them once in the word's own language.
+  let senseBusy = false;
+  function sensePrompt(batch) {
+    return [INTRO, 'Saved words with a meaning hint (JSON): ' + JSON.stringify(batch.map((w) => ({ id: w.id, word: w.term, lang: w.lang, hint: w.sense,
+        translations: Object.fromEntries(LANGS.filter((l) => w[l]).map((l) => [l, w[l]])) }))),
+      'Each hint tells which meaning of the word is meant, but it may be written in the wrong language. Rewrite every hint for the same meaning, ' + SENSE_RULE + '. The word\'s language is its "lang". If a hint already follows these rules, return it unchanged.',
+      'Reply with ONLY one JSON array: [{"id": "...", "sense": "..."}], one object per word, same order.'].join('\n');
+  }
+  async function backfillSense() {
+    if (senseBusy || !state.sample || state.sampleOff || !getToken()) return;
+    const todo = data.words.filter((w) => w.posChecked && w.sense && !w.senseNative && !data.deleted[w.id]);
+    if (!todo.length) return;
+    senseBusy = true;
+    try {
+      for (let i = 0; i < todo.length; i += BULK_MAX) {
+        const batch = todo.slice(i, i + BULK_MAX);
+        const arr = await state.sample.json(sensePrompt(batch), { modelTier: 'quick', cache: false });
+        for (const r of (Array.isArray(arr) ? arr : [])) {
+          const w = r && wordById(r.id); if (!w || w.senseNative || !str(r.sense)) continue;
+          await state.db.doc('words/' + w.id).update({ sense: str(r.sense), senseNative: true });
+        }
+      }
+    } catch (err) {}
+    senseBusy = false;
   }
   $('#syncBtn').addEventListener('click', async () => { if (!getToken()) { showTokenCard(); return; } setSyncHint('Backing up…'); await pullFromServer(); await syncNow(); });
 
@@ -2166,7 +2195,7 @@ main .wrap { padding-bottom: calc(104px + env(safe-area-inset-bottom, 0px)); }
   // Updates: look for a new version on start and every time the app comes back to the foreground
   // (an installed iPhone app resumes instead of reloading). A new version applies itself right away
   // unless you're typing or in the middle of a review; then a "Reload" prompt stays until tapped.
-  const APP_VERSION = 'kd-v22';
+  const APP_VERSION = 'kd-v23';
   if ('serviceWorker' in navigator) {
     let reloading = false;
     const busy = () => { const a = document.activeElement; return rev.active || !!(a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && a.value); };

@@ -47,6 +47,9 @@ export function shouldAutoAdd({ data, settings, lastAuto, tz, now = Date.now() }
   return { add: true, today, reason: 'ok' };
 }
 
+// Same rule as the app (public/index.html): the hint is in the word's own language so it does not give the answer away.
+export const SENSE_RULE = 'written in the word\'s OWN language (the language of "lang", never English or another target language unless the word itself is in it), 2 to 6 words, like a short gloss in a monolingual dictionary that tells the meanings apart. It must not contain the word itself or any of its translations, so it does not give the answer away. E.g. English leave: to go away from; German verlassen: weggehen von; Turkish yüz: insanın yüzü';
+
 const fieldsFor = (langs) => [
   '"lang": "two-letter ISO 639-1 code of the word\'s language, e.g. en, de, ar",',
   ' "langName": "English name of that language, e.g. Arabic",',
@@ -54,7 +57,7 @@ const fieldsFor = (langs) => [
   ...langs.map((l) => ' "' + l + '": "' + LANG_EN[l] + ' equivalent in dictionary form' + (l === 'de' ? '; for a noun include its article, e.g. der Tisch' : '') + '",'),
   langs.includes('de') ? ' "plural": "for a German noun its plural with article; otherwise null",' : ' "plural": null,',
   ' "pos": "noun" | "verb" | "adjective" | "adverb" | "preposition" | "conjunction" | "pronoun" | "interjection" | "phrase" | "other": the part of speech; every translation must be that same part of speech",',
-  ' "sense": "only when the word has more than one common meaning (e.g. leave = to go away / to let something stay behind): which one you mean, in English, 2 to 5 words; otherwise null",',
+  ' "sense": "only when the word has more than one common meaning (e.g. leave = to go away / to let something stay behind): which one you mean, ' + SENSE_RULE + '; otherwise null",',
   ' "note": "one short note in English (at most 12 words) about usage or register; or null",',
   ' "why": "in English, at most 12 words: how this word relates to the learner\'s words",',
   ' "example": {' + langs.map((l, i) => '"' + l + '": "' + (i ? 'the same sentence in ' + LANG_EN[l].split(' (')[0] + ', using the ' + LANG_EN[l].split(' (')[0] + ' word' : 'one natural ' + LANG_EN[l].split(' (')[0] + ' sentence using the word') + '"').join(', ') + '}',
@@ -128,7 +131,7 @@ export function autoDoc(r, words, today, nowISO, langs, seed) {
   return {
     id: 'auto-' + today + '-' + Math.random().toString(36).slice(2, 8),
     term, lang, langName: str(r.langName), typed: term, source,
-    ...vals, plural: str(r.plural), pos: str(r.pos) || 'other', sense: str(r.sense), posChecked: true,
+    ...vals, plural: str(r.plural), pos: str(r.pos) || 'other', sense: str(r.sense), senseNative: true, posChecked: true,
     note: [why && ('Word of the day' + (seed ? ' (from \u201c' + str(seed.term || seed.typed) + '\u201d)' : '') + ': ' + why), str(r.note)].filter(Boolean).join(' · '),
     example: Object.fromEntries(langs.map((l) => [l, str(ex[l])])),
     createdAt: nowISO, updatedAt: nowISO,
