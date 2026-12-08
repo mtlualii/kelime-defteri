@@ -152,7 +152,7 @@ export function collocCandidates(words, done = {}) {
 }
 
 /** Prompt asking for the verb, adjective or adverb most often used together with `source`. */
-export function collocPrompt(words, langs, source) {
+export function collocPrompt(words, langs, source, retry) {
   langs = pickLangs(langs);
   const line = (w) => str(w.term || w.typed) + ' [' + str(w.lang) + '] = ' + str(w.en || w.tr || w[langs.find((l) => w[l])]);
   const out = autoLang(source.lang, langs);
@@ -173,10 +173,33 @@ export function collocPrompt(words, langs, source) {
     'Reply with ONLY one JSON object and no other text, with exactly these keys:',
     '{' + fieldsFor(langs)
       .replace('how this word relates to the learner\'s words', 'the typical phrase with both words, in the word\'s language, e.g. eine Entscheidung treffen')
-      .replace('sentence using the word', 'sentence using both words together') + '}',
+      .replace(/"example": \{.*\}$/m, () => '"example": {' + langs.map((l, i) => '"' + l + '": "' + (i ? 'the same sentence in ' + langNameOf(l) + ', with both the ' + langNameOf(l) + ' collocate and ' + partnerIn(source, l) : 'one natural ' + langNameOf(l) + ' sentence that uses BOTH the collocate and ' + partnerIn(source, l) + ' together, as they are typically combined') + '"').join(', ') + '}') + '}',
     '',
-    'Target languages: ' + langs.join(', ') + '. Rules: every target language field must be filled. Every example sentence must contain the word itself in that language (its translation there, an inflected form is fine). Use natural, modern wording.',
+    'Target languages: ' + langs.join(', ') + '. Rules: every target language field must be filled. Every example sentence must contain the collocate itself in that language (its translation there, an inflected form is fine) AND the learner\'s word in that language (' + langs.map((l) => l + ': ' + (str(source[l]) || str(source.term || source.typed))).join('; ') + '), in the same sentence, so the two words are learned together. Use natural, modern wording.',
+    ...(retry && retry.length ? ['Your last answer missed the learner\'s word in the ' + retry.map(langNameOf).join(', ') + ' sentence. Put both words in every sentence this time.'] : []),
   ].join('\n');
+}
+
+const partnerIn = (w, l) => (str(w[l]) ? '\u201c' + str(w[l]) + '\u201d' : 'the ' + langNameOf(l) + ' word for \u201c' + str(w.term || w.typed) + '\u201d');
+const LATIN = new Set(['de', 'en', 'es', 'fr', 'pt', 'id', 'tr']);
+const low = (s, l) => (l === 'tr' ? s.toLocaleLowerCase('tr-TR') : s.toLowerCase());
+const STOP = /^(der|die|das|den|dem|ein|eine|to|the|a|an|el|la|los|las|le|les|un|une|o|os|as|sich|se|s')$/i;
+/**
+ * Languages whose example sentence seems to lack `partner` (the learner's own word). A loose stem match on
+ * Latin-script languages only, so an inflected form still counts; other scripts are not checked.
+ */
+export function pairMissing(example, langs, partner) {
+  if (!partner) return [];
+  example = example && typeof example === 'object' ? example : {};
+  return pickLangs(langs).filter((l) => {
+    if (!LATIN.has(l)) return false;
+    const core = str(partner[l]).replace(/\(.*?\)/g, ' ').split(/[,;/]/)[0];
+    const parts = core.split(/\s+/).filter((x) => x && !STOP.test(x));
+    const head = parts.sort((a, b) => b.length - a.length)[0];
+    if (!head) return false;
+    const stem = low(head, l).slice(0, Math.min(4, head.length));
+    return !low(str(example[l]), l).includes(stem);
+  });
 }
 
 /** Turns the model's collocate JSON into a word doc linked to `source`. Null when unusable or a duplicate. */

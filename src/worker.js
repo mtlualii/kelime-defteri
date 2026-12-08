@@ -12,7 +12,7 @@ import Anthropic from '@anthropic-ai/sdk';
 import { buildPushPayload } from '@block65/webcrypto-web-push';
 import { todayIn, timeIn, remindDue, validTime, dueWords, reminderText } from './remind.js';
 import { parseJSON } from './util.js';
-import { shouldAutoAdd, autoWordPrompt, autoDoc, pickSeed, mergeData, collocCandidates, collocPrompt, collocDoc, arabicAutoWords, ALL_LANGS, DEFAULT_LANGS } from './autoword.js';
+import { shouldAutoAdd, autoWordPrompt, autoDoc, pickSeed, mergeData, collocCandidates, collocPrompt, collocDoc, pairMissing, arabicAutoWords, ALL_LANGS, DEFAULT_LANGS } from './autoword.js';
 
 const JSON_HEADERS = { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' };
 const json = (obj, status = 200) => new Response(JSON.stringify(obj), { status, headers: JSON_HEADERS });
@@ -88,7 +88,7 @@ export class Store extends DurableObject {
 
   /**
    * Collocations: every word whose review interval reached 14 days gets ONE new linked word, its most
-   * common partner verb (else adjective, else adverb). Runs from the 5-minute cron, at most `max` words a
+   * common partner verb, adjective or adverb, with example sentences using both words. Runs from the 5-minute cron, at most `max` words a
    * run, so the first run after deploy also works through every word already past that step (backfill).
    * Each source word is tried once: storage 'collocDone' remembers it (after 3 failed tries it gives up).
    */
@@ -105,7 +105,15 @@ export class Store extends DurableObject {
     for (const src of todo.slice(0, max)) {
       let doc = null, error = null;
       const known = [...added, ...((await this.getData()).words || [])];
-      try { doc = collocDoc(await callModel(this.env, collocPrompt(known, settings.langs, src)), known, today, new Date(now).toISOString(), settings.langs, src); }
+      try {
+        doc = collocDoc(await callModel(this.env, collocPrompt(known, settings.langs, src)), known, today, new Date(now).toISOString(), settings.langs, src);
+        // Ali, 2026-12-08: the example must use both words together. One more try if a sentence lacks his word.
+        const miss = doc ? pairMissing(doc.example, settings.langs, src) : [];
+        if (miss.length) {
+          const again = collocDoc(await callModel(this.env, collocPrompt(known, settings.langs, src, miss)), known, today, new Date(now).toISOString(), settings.langs, src);
+          if (again && pairMissing(again.example, settings.langs, src).length < miss.length) doc = again;
+        }
+      }
       catch (e) { error = String((e && e.message) || e); console.error('colloc', src.term, error); }
       const rec = done[src.id] || { tries: 0 };
       rec.tries++; rec.at = new Date(now).toISOString();
