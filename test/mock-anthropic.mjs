@@ -14,6 +14,12 @@ function answerFor(prompt) {
   return Array.isArray(out) ? out.map(fill) : (/Reply with ONLY one JSON object \{/.test(prompt) ? out : fill(out));
 }
 function answerFor0(prompt) {
+  if (/Saved words with a meaning hint \(JSON\): /.test(prompt)) {
+    // old English hints come back in the word's own language
+    const own = { verlassen: 'weggehen von', 'yüz': 'insanın yüzü', leave: 'to go away from' };
+    const arr = JSON.parse(prompt.match(/Saved words with a meaning hint \(JSON\): (\[.*\])/)[1]);
+    return arr.map((w) => ({ id: w.id, sense: own[w.word] || w.hint }));
+  }
   if (/its part of speech, and, only when/.test(prompt)) {
     const arr = JSON.parse(prompt.match(/Saved words \(JSON\): (\[.*\])/)[1]);
     return arr.map((w) => /leave|verlassen/i.test(w.word) ? { id: w.id, pos: 'verb', sense: 'to go away from' } : { id: w.id, pos: 'noun', sense: null, newExample: /table/.test(w.word) ? { de: 'Der Tisch ist neu.', en: 'The table is new.', tr: 'Masa yeni.' } : null });
@@ -67,7 +73,7 @@ http.createServer((req, res) => {
     if (key !== 'sk-ant-test') { console.log('bad key header:', JSON.stringify(req.headers)); res.statusCode = 401; res.setHeader('content-type', 'application/json'); res.end(JSON.stringify({ type: 'error', error: { type: 'authentication_error', message: 'invalid x-api-key' } })); return; }
     let j = {}; try { j = JSON.parse(body); } catch (e) { /* ignore */ }
     const prompt = (((j.messages || [])[0] || {}).content) || '';
-    seen.push({ model: j.model, betas: req.headers['anthropic-beta'], fallbacks: j.fallbacks, effort: j.output_config && j.output_config.effort, len: String(prompt).length, colloc: /strongest collocate/.test(String(prompt)), pairRetry: /Your last answer missed the learner's word/.test(String(prompt)) });
+    seen.push({ model: j.model, betas: req.headers['anthropic-beta'], fallbacks: j.fallbacks, effort: j.output_config && j.output_config.effort, len: String(prompt).length, colloc: /strongest collocate/.test(String(prompt)), senseOwn: /"sense"/.test(String(prompt)) ? /written in the word's OWN language/.test(String(prompt)) : undefined, pairRetry: /Your last answer missed the learner's word/.test(String(prompt)) });
     const text = '```json\n' + JSON.stringify(answerFor(String(prompt))) + '\n```';   // fences on purpose: parser must cope
     res.setHeader('content-type', 'application/json');
     res.end(JSON.stringify({ id: 'msg_mock', type: 'message', role: 'assistant', model: j.model, stop_reason: 'end_turn', stop_sequence: null, content: [{ type: 'text', text }], usage: { input_tokens: 100, output_tokens: 50 } }));
