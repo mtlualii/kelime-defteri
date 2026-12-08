@@ -22,6 +22,11 @@ function answerFor0(prompt) {
     const arr = JSON.parse(prompt.match(/Saved words \(JSON\): (\[.*\])/)[1]);
     return arr.map((w) => Object.assign({ id: w.id, example: Object.fromEntries(w.need.map((l) => [l, l + ' sentence.'])) }, Object.fromEntries(w.need.map((l) => [l, l + ':' + (w.meaning || w.word)]))));
   }
+  if (/strongest collocate/.test(prompt) && /known this word for a while: die Wahl /.test(prompt)) {
+    // pair test: the first answer leaves "Wahl" out of the German sentence, the retry puts it in
+    const again = /Your last answer missed the learner's word/.test(prompt);
+    return { lang: 'de', langName: 'German', source: '', de: 'treffen', en: 'to make (a choice)', tr: '(seçim) yapmak', plural: null, pos: 'verb', note: null, why: 'eine Wahl treffen', example: { de: again ? 'Du musst heute eine Wahl treffen.' : 'Du musst heute etwas treffen.', en: 'You have to make a choice today.', tr: 'Bugün bir seçim yapmalısın.' } };
+  }
   if (/strongest collocate/.test(prompt)) {
     return { lang: 'de', langName: 'German', source: '', de: 'treffen', en: 'to make (a decision)', tr: '(karar) vermek', plural: null, pos: 'verb', note: null, why: 'eine Entscheidung treffen', example: { de: 'Wir müssen heute eine Entscheidung treffen.', en: 'We have to make a decision today.', tr: 'Bugün bir karar vermeliyiz.' } };
   }
@@ -62,7 +67,7 @@ http.createServer((req, res) => {
     if (key !== 'sk-ant-test') { console.log('bad key header:', JSON.stringify(req.headers)); res.statusCode = 401; res.setHeader('content-type', 'application/json'); res.end(JSON.stringify({ type: 'error', error: { type: 'authentication_error', message: 'invalid x-api-key' } })); return; }
     let j = {}; try { j = JSON.parse(body); } catch (e) { /* ignore */ }
     const prompt = (((j.messages || [])[0] || {}).content) || '';
-    seen.push({ model: j.model, betas: req.headers['anthropic-beta'], fallbacks: j.fallbacks, effort: j.output_config && j.output_config.effort, len: String(prompt).length });
+    seen.push({ model: j.model, betas: req.headers['anthropic-beta'], fallbacks: j.fallbacks, effort: j.output_config && j.output_config.effort, len: String(prompt).length, colloc: /strongest collocate/.test(String(prompt)), pairRetry: /Your last answer missed the learner's word/.test(String(prompt)) });
     const text = '```json\n' + JSON.stringify(answerFor(String(prompt))) + '\n```';   // fences on purpose: parser must cope
     res.setHeader('content-type', 'application/json');
     res.end(JSON.stringify({ id: 'msg_mock', type: 'message', role: 'assistant', model: j.model, stop_reason: 'end_turn', stop_sequence: null, content: [{ type: 'text', text }], usage: { input_tokens: 100, output_tokens: 50 } }));

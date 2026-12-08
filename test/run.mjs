@@ -13,6 +13,7 @@ const UNIT = [
   'autoword-test',    // word of the day: when to add, seed choice, merge rules
   'colloc-test',      // collocates at the 14-day step
   'arabic-test',      // auto-added words are never Arabic, level rules, cleanup
+  'pair-test',        // collocate example sentences use both words together
 ];
 const APP = [
   'e2e',              // password, add word + translate, save, sync, review, delete, settings screen, 2nd device, push plumbing
@@ -21,6 +22,7 @@ const APP = [
   'miss-reset-test',  // Didn't know starts the word over, back tomorrow
   'autoword-e2e',     // word of the day through the server + push
   'colloc-e2e',       // collocate added at the 14-day step, linked by `from`
+  'pair-e2e',         // collocate examples use both words; one retry when one is missing
   'ar-cleanup-e2e',   // one-time removal of auto-added Arabic words
   'pos-e2e',          // part of speech + sense notes, examples match the sense, backfill
   'tree-shot',        // "Connected words" tree in the list
