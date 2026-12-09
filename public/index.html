@@ -221,6 +221,7 @@ input[type="checkbox"] { width: 20px; height: 20px; accent-color: var(--accent);
 .rcard .front .posline { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 2px; }
 .rcard .front .posline > * { margin: 0; }
 .rcard .front .postag { font-size: 12.5px; }
+.daytag { display: inline-block; padding: 1px 8px; border-radius: 999px; background: var(--accent-soft, rgba(127,127,127,.14)); color: var(--accent, var(--muted)); font-weight: 600; font-size: 12px; letter-spacing: 0.02em; line-height: 1.6; white-space: nowrap; }
 .sense { display: inline-block; vertical-align: 0.15em; margin-left: 6px; color: var(--muted); font-family: var(--font-body, inherit); font-weight: 400; font-style: italic; font-size: 12.5px; }
 .sense::before { content: '('; } .sense::after { content: ')'; }
 .rcard .front .sense { font-size: 13.5px; }
@@ -1234,6 +1235,14 @@ main .wrap { padding-bottom: calc(104px + env(safe-area-inset-bottom, 0px)); }
 
   // ---------- review (Tekrar) ----------
   // what the card asks: the word itself, or (in "meaning" mode) its Turkish side
+  // which review this is: the gap (in days) since the last review, i.e. the ladder step the word is on
+  function reviewDay(w) {
+    if (!w.reps && !w.lapses && !w.lastReview) return { text: 'First review', title: 'New word, first time asked' };
+    if (!w.interval) return { text: 'Day 1 review · restarted', title: 'You missed it last time, so it started over' };
+    const step = LADDER.indexOf(w.interval);
+    return { text: 'Day ' + w.interval + ' review', title: step >= 0 ? 'Step ' + (step + 1) + ' of ' + LADDER.length : '' };
+  }
+  const reviewDayTag = (w) => { const d = reviewDay(w); return '<span class="daytag"' + (d.title ? ' title="' + esc(d.title) + '"' : '') + '>' + esc(d.text) + '</span>'; };
   function frontOf(w) {
     if (rev.mode === 'meaning' || rev.quiz === 'type') {
       const home = HOME();
@@ -1437,7 +1446,7 @@ main .wrap { padding-bottom: calc(104px + env(safe-area-inset-bottom, 0px)); }
     let html = '<div class="rtop"><span>' + (rev.done + 1) + ' / ' + rev.total + (rev.missed ? ' · ' + rev.missed + ' missed' : '') + '</span><button class="btn small ghost" type="button" id="quitBtn">End</button></div>' +
       '<div class="bar"><i style="width:' + progress + '%"></i></div>' +
       '<div class="card rcard">' +
-        '<div class="front"><span class="' + chipCls(f.lang) + '">' + esc(chipTxt(f.lang)) + '</span><div class="line"><p class="big">' + esc(f.text) + '</p>' + spkHTML(f.text, f.lang) + '</div>' + (posTag(w) ? '<div class="posline">' + posTag(w) + '</div>' : '') +
+        '<div class="front"><span class="' + chipCls(f.lang) + '">' + esc(chipTxt(f.lang)) + '</span><div class="line"><p class="big">' + esc(f.text) + '</p>' + spkHTML(f.text, f.lang) + '</div>' + '<div class="posline">' + reviewDayTag(w) + posTag(w) + '</div>' +
           (rev.revealed ? '' : '<span class="sub">' + (quiz === 'type' ? 'Type the word' : quiz === 'choice' ? 'Pick the right meaning' : (f.lang === w.lang ? 'Type its meanings' : 'Type the other translations')) + '</span>') + '</div>';
 
     if (!rev.revealed) {
@@ -2195,7 +2204,7 @@ main .wrap { padding-bottom: calc(104px + env(safe-area-inset-bottom, 0px)); }
   // Updates: look for a new version on start and every time the app comes back to the foreground
   // (an installed iPhone app resumes instead of reloading). A new version applies itself right away
   // unless you're typing or in the middle of a review; then a "Reload" prompt stays until tapped.
-  const APP_VERSION = 'kd-v23';
+  const APP_VERSION = 'kd-v24';
   if ('serviceWorker' in navigator) {
     let reloading = false;
     const busy = () => { const a = document.activeElement; return rev.active || !!(a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && a.value); };
