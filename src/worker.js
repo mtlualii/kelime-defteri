@@ -270,6 +270,7 @@ export class Store extends DurableObject {
         body: (due.length ? reminderText(due) : 'Test notification: notifications work 🎉') + (daily ? '\n✨ Word of the day: ' + daily.term + ' = ' + ([daily.tr].concat(Object.keys(daily.example || {}).map((l) => daily[l])).find((v) => v && v !== daily.term) || '') : ''),
         url: '/#tekrar',
         tag: 'kd-' + today,
+        badge: due.length,
       };
       if (dry) { out.results.push({ endpoint: short, today, due: due.length, status: 'dry', body: message.body }); continue; }
       try {

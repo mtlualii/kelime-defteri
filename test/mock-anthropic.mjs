@@ -14,6 +14,10 @@ function answerFor(prompt) {
   return Array.isArray(out) ? out.map(fill) : (/Reply with ONLY one JSON object \{/.test(prompt) ? out : fill(out));
 }
 function answerFor0(prompt) {
+  if (/Words the learner keeps forgetting \(JSON\): /.test(prompt)) {
+    const arr = JSON.parse(prompt.match(/Words the learner keeps forgetting \(JSON\): (\[.*\])/)[1]);
+    return arr.map((w) => ({ id: w.id, tip: 'Think of a ' + w.word + ' tip.' + (w.oldTip ? ' (new angle)' : ''), example: 'Fresh ' + w.word + ' sentence.' }));
+  }
   if (/Saved words with a meaning hint \(JSON\): /.test(prompt)) {
     // old English hints come back in the word's own language
     const own = { verlassen: 'weggehen von', 'yüz': 'insanın yüzü', leave: 'to go away from' };

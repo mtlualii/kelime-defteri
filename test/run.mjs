@@ -20,6 +20,7 @@ const APP = [
   'langs-test',       // translation languages (12, default DE·EN·TR), fill missing, reset asks first, auto-detect only
   'write-review',     // typed-meaning review, Didn't know / Knew it only
   'miss-reset-test',  // Didn't know starts the word over, back tomorrow
+  'leech-badge-e2e',  // tricky words (4 misses) get a memory tip; due count on the app icon
   'autoword-e2e',     // word of the day through the server + push
   'colloc-e2e',       // collocate added at the 14-day step, linked by `from`
   'pair-e2e',         // collocate examples use both words; one retry when one is missing
