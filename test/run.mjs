@@ -14,6 +14,7 @@ const UNIT = [
   'colloc-test',      // collocates at the 14-day step
   'arabic-test',      // auto-added words are never Arabic, level rules, cleanup
   'pair-test',        // collocate example sentences use both words together
+  'fsrs-test',        // FSRS scheduling: gaps from each word's difficulty + stability
 ];
 const APP = [
   'e2e',              // password, add word + translate, save, sync, review, delete, settings screen, 2nd device, push plumbing
@@ -21,6 +22,7 @@ const APP = [
   'write-review',     // typed-meaning review, Didn't know / Knew it only
   'miss-reset-test',  // Didn't know starts the word over, back tomorrow
   'review-day-test',  // review card shows "Day N review" next to the word
+  'fsrs-e2e',         // FSRS in the real review: easy vs hard word, old ladder words, miss keeps it harder
   'autoword-e2e',     // word of the day through the server + push
   'colloc-e2e',       // collocate added at the 14-day step, linked by `from`
   'pair-e2e',         // collocate examples use both words; one retry when one is missing
