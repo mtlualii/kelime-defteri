@@ -1,5 +1,5 @@
 /* Kelime Defteri service worker: offline shell + push notifications. */
-const VERSION = 'kd-v26';
+const VERSION = 'kd-v27';
 const SHELL = ['/', '/manifest.webmanifest', '/icons/icon-192.png', '/icons/icon-512.png', '/icons/badge-96.png'];
 
 self.addEventListener('install', (e) => {
@@ -57,7 +57,12 @@ self.addEventListener('push', (e) => {
     renotify: true,
     data: { url: data.url || '/#tekrar' },
   };
-  e.waitUntil(self.registration.showNotification(title, opts));
+  const jobs = [self.registration.showNotification(title, opts)];
+  // keep the home-screen icon's number in step with the morning reminder
+  if (typeof data.badge === 'number' && self.navigator && 'setAppBadge' in self.navigator) {
+    jobs.push((data.badge ? self.navigator.setAppBadge(data.badge) : self.navigator.clearAppBadge()).catch(() => {}));
+  }
+  e.waitUntil(Promise.all(jobs));
 });
 
 self.addEventListener('notificationclick', (e) => {

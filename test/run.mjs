@@ -21,6 +21,7 @@ const APP = [
   'langs-test',       // translation languages (12, default DE·EN·TR), fill missing, reset asks first, auto-detect only
   'write-review',     // typed-meaning review, Didn't know / Knew it only
   'miss-reset-test',  // Didn't know starts the word over, back tomorrow
+  'leech-badge-e2e',  // tricky words (4 misses) get a memory tip; due count on the app icon
   'review-day-test',  // review card shows "Day N review" next to the word
   'fsrs-e2e',         // FSRS in the real review: easy vs hard word, old ladder words, miss keeps it harder
   'autoword-e2e',     // word of the day through the server + push

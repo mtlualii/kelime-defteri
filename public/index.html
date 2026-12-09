@@ -122,6 +122,8 @@ body::before {
 .brand { white-space: nowrap; }
 .count { color: var(--muted); font-size: 14px; font-variant-numeric: tabular-nums; white-space: nowrap; text-align: right; display: grid; justify-items: end; line-height: 1.25; }
 .count .streak { color: var(--warn); font-weight: 600; font-size: 13px; }
+.tip { display: grid; gap: 6px; margin-top: 8px; padding: 10px 12px; border-radius: 12px; background: var(--warn-soft, #fff6e0); font-size: 14px; }
+.tip b { font-size: 13px; }
 
 main .wrap { padding-block: 16px calc(88px + env(safe-area-inset-bottom, 0px)); display: grid; gap: 16px; }
 .view[hidden] { display: none !important; }
@@ -722,6 +724,10 @@ main .wrap { padding-bottom: calc(104px + env(safe-area-inset-bottom, 0px)); }
   // Review gaps come from FSRS (see grade); this ladder only buckets words into stages in the list
   const LADDER = [1, 3, 7, 14, 30, 60, 120];
   const BULK_MAX = 20;
+  // A word missed this many times is a "tricky word": it gets a memory tip (and a fresh one every LEECH more misses).
+  const LEECH = 4;
+  const tipDue = (w) => (w.lapses || 0) >= LEECH && (w.tipAt || 0) < Math.floor((w.lapses || 0) / LEECH) * LEECH;
+  const tipHTML = (w) => w && w.tip ? '<div class="tip"><b>💡 Memory tip</b><span>' + esc(w.tip) + '</span>' + (w.tipEx ? '<div class="exline"><span class="chip ' + (isTarget(w.lang) ? w.lang : 'xx') + '">' + esc(chipTxt(w.lang)) + '</span><span>' + esc(w.tipEx) + '</span>' + spkHTML(w.tipEx, w.lang) + '</div>' : '') + '</div>' : '';
   const SPK_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4z"/><path d="M16 9a4 4 0 0 1 0 6"/><path d="M18.5 6.5a7.5 7.5 0 0 1 0 11"/></svg>';
 
   const state = {
@@ -1468,6 +1474,7 @@ main .wrap { padding-bottom: calc(104px + env(safe-area-inset-bottom, 0px)); }
     rev.writing = false;
     const f = { reviewed: 1 }; f[g] = 1; bumpDay(f);
     advance(g !== 'miss');
+    if (g === 'miss' && tipDue(Object.assign({}, w, patch))) backfillTips();
   }
 
   function advance(passed) {
@@ -1581,7 +1588,7 @@ main .wrap { padding-bottom: calc(104px + env(safe-area-inset-bottom, 0px)); }
       const exs = LANGS.filter((l) => w.example && w.example[l]).map((l) => '<div class="exline" data-lg="' + l + '"><span class="chip ' + l + '">' + l.toUpperCase() + '</span><span>' + esc(w.example[l]) + '</span>' + spkHTML(w.example[l], l) + '</div>').join('');
       const sug = r ? (r.sug || (r.ok ? 'ok' : 'miss')) : null;
       const cls = (g, base) => base + (sug && sug !== g ? ' dim' : '');
-      html += '<div class="answer">' + rows + (exs ? '<div class="exs">' + exs + '</div>' : '') + (w.note ? '<p class="hint">' + esc(w.note) + '</p>' : '') + (rev.fallbackNote && r && r.kind === 'write' ? '<p class="hint">' + esc(rev.fallbackNote) + '</p>' : '') + '</div>' +
+      html += '<div class="answer">' + rows + (exs ? '<div class="exs">' + exs + '</div>' : '') + (w.note ? '<p class="hint">' + esc(w.note) + '</p>' : '') + tipHTML(w) + (rev.fallbackNote && r && r.kind === 'write' ? '<p class="hint">' + esc(rev.fallbackNote) + '</p>' : '') + '</div>' +
         '<div class="grade">' +
           '<button class="' + cls('miss', 'btn bad') + '" type="button" id="missBtn">Didn\'t know<small>tomorrow</small></button>' +
           '<button class="' + cls('ok', 'btn primary') + '" type="button" id="okBtn">Knew it<small>in ' + nextInterval(w) + (nextInterval(w) === 1 ? ' day' : ' days') + '</small></button>' +
@@ -1702,6 +1709,7 @@ main .wrap { padding-bottom: calc(104px + env(safe-area-inset-bottom, 0px)); }
       '<div class="more">' +
         (exs ? '<div class="stack" style="gap:6px">' + exs + '</div>' : '') +
         (w.note ? '<p class="hint">' + esc(w.note) + '</p>' : '') +
+        tipHTML(w) +
         treeHTML(w) +
         '<div class="meta">' + meta.map((m) => '<span>' + m + '</span>').join('') + '</div>' +
         '<div class="actions">' +
@@ -1811,12 +1819,20 @@ main .wrap { padding-bottom: calc(104px + env(safe-area-inset-bottom, 0px)); }
     const key = 'x' + d.dataset.k; if (d.open) openStages.delete(key); else openStages.add(key);
   }, true);
 
+  // number of words to review today on the home-screen icon (Badging API; iOS 16.4+ home-screen apps, Android Chrome)
+  let iconBadge = -1;
+  function setIconBadge(n) {
+    if (n === iconBadge || !('setAppBadge' in navigator)) return;
+    iconBadge = n;
+    try { (n ? navigator.setAppBadge(n) : navigator.clearAppBadge()).catch(() => {}); } catch (e) {}
+  }
   function renderAll() {
     const words = allWords();
     $('#count').textContent = words.length + (words.length === 1 ? ' word' : ' words');
     renderStreak();
     const due = dueWords().length;
     const badge = $('#dueBadge'); badge.textContent = due > 99 ? '99+' : String(due); badge.hidden = !due;
+    setIconBadge(due);
 
     const recent = words.slice(0, 5);
     $('#recent').innerHTML = recent.length ? recent.map(wordHTML).join('') : emptyHTML('recent');
@@ -2130,6 +2146,32 @@ main .wrap { padding-bottom: calc(104px + env(safe-area-inset-bottom, 0px)); }
       }
     } catch (err) {}
     senseBusy = false;
+    backfillTips();
+  }
+  // Tricky words (missed LEECH times): a short memory tip and one fresh example sentence, made again after every LEECH more misses.
+  let tipBusy = false;
+  function tipPrompt(batch) {
+    return [INTRO, 'Words the learner keeps forgetting (JSON): ' + JSON.stringify(batch.map((w) => ({ id: w.id, word: w.term, lang: w.lang, meaningHint: w.sense || null, pos: w.pos || null,
+        translations: Object.fromEntries(LANGS.filter((l) => w[l]).map((l) => [l, w[l]])), example: (w.example && w.example[w.lang]) || null, oldTip: w.tip || null }))),
+      'For each word write a memory tip: 1 or 2 short sentences in English that make the word stick, e.g. a sound-alike or vivid image, its word parts or origin, or a link to a similar word in English, German or Turkish. Keep the meaning given by its translations and meaningHint. If there is an oldTip, use a different angle. Also write one NEW, short, everyday example sentence in the word\'s own language that uses the word in this meaning and differs from the given example.',
+      'Reply with ONLY one JSON array: [{"id": "...", "tip": "...", "example": "..."}], one object per word, same order.'].join('\n');
+  }
+  async function backfillTips() {
+    if (tipBusy || !state.sample || state.sampleOff || !getToken() || !state.db) return;
+    const todo = data.words.filter((w) => tipDue(w) && !data.deleted[w.id]);
+    if (!todo.length) return;
+    tipBusy = true;
+    try {
+      for (let i = 0; i < todo.length; i += BULK_MAX) {
+        const batch = todo.slice(i, i + BULK_MAX);
+        const arr = await state.sample.json(tipPrompt(batch), { modelTier: 'quick', cache: false });
+        for (const r of (Array.isArray(arr) ? arr : [])) {
+          const w = r && wordById(r.id); if (!w || !tipDue(w) || !str(r.tip)) continue;
+          await state.db.doc('words/' + w.id).update({ tip: str(r.tip), tipEx: str(r.example) || '', tipAt: Math.floor((w.lapses || 0) / LEECH) * LEECH });
+        }
+      }
+    } catch (err) {}
+    tipBusy = false;
   }
   $('#syncBtn').addEventListener('click', async () => { if (!getToken()) { showTokenCard(); return; } setSyncHint('Backing up…'); await pullFromServer(); await syncNow(); });
 
@@ -2307,7 +2349,7 @@ main .wrap { padding-bottom: calc(104px + env(safe-area-inset-bottom, 0px)); }
   // Updates: look for a new version on start and every time the app comes back to the foreground
   // (an installed iPhone app resumes instead of reloading). A new version applies itself right away
   // unless you're typing or in the middle of a review; then a "Reload" prompt stays until tapped.
-  const APP_VERSION = 'kd-v26';
+  const APP_VERSION = 'kd-v27';
   if ('serviceWorker' in navigator) {
     let reloading = false;
     const busy = () => { const a = document.activeElement; return rev.active || !!(a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && a.value); };
