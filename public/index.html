@@ -714,7 +714,7 @@ main .wrap { padding-bottom: calc(104px + env(safe-area-inset-bottom, 0px)); }
   // small part-of-speech label shown right next to a word (verb, noun, adjective…)
   const posTag = (w) => (posOf(w) ? '<span class="postag">' + esc(posOf(w)) + '</span>' : '') + (w && w.sense ? '<span class="sense">' + esc(w.sense) + '</span>' : '');
   const TTS_LANG = { en: 'en-US', de: 'de-DE', tr: 'tr-TR', ar: 'ar-SA', fa: 'fa-IR', fr: 'fr-FR', es: 'es-ES', it: 'it-IT', ru: 'ru-RU', nl: 'nl-NL', pt: 'pt-BR', zh: 'zh-CN', hi: 'hi-IN', bn: 'bn-IN', id: 'id-ID' };
-  // Review gaps (Ali's fixed ladder, v29): each "Knew it" moves the word one step up; it also buckets the list stages
+  // Review gaps (Ali's fixed ladder, v30): each "Knew it" moves the word one step up; it also buckets the list stages
   const LADDER = [1, 3, 7, 15, 30, 60, 120, 365];
   const BULK_MAX = 20;
   // A word missed this many times is a "tricky word": it gets a memory tip (and a fresh one every LEECH more misses).
@@ -1352,7 +1352,7 @@ main .wrap { padding-bottom: calc(104px + env(safe-area-inset-bottom, 0px)); }
   }
   // ---- LADDER start: gap (days) after "Knew it". New word: 1 day, then 3, 7, 15, 30, 60, 120, 365 (and 365 after that).
   // "Didn't know" sends the word back to the start: it comes back tomorrow (that is its 1-day step), then 3, 7, ...
-  // Words from the FSRS versions (v26-v28) with gaps between steps move on to the next step above their gap.
+  // Words from the FSRS versions (v26-v29) with gaps between steps move on to the next step above their gap.
   function nextGap(w) {
     if (!(w.interval > 0)) return w.lastReview ? LADDER[1] : LADDER[0];
     return LADDER.find((d) => d > w.interval) || LADDER[LADDER.length - 1];
@@ -2253,7 +2253,7 @@ main .wrap { padding-bottom: calc(104px + env(safe-area-inset-bottom, 0px)); }
   // Updates: look for a new version on start and every time the app comes back to the foreground
   // (an installed iPhone app resumes instead of reloading). A new version applies itself right away
   // unless you're typing or in the middle of a review; then a "Reload" prompt stays until tapped.
-  const APP_VERSION = 'kd-v29';
+  const APP_VERSION = 'kd-v30';
   if ('serviceWorker' in navigator) {
     let reloading = false;
     const busy = () => { const a = document.activeElement; return rev.active || !!(a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && a.value); };

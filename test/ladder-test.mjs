@@ -1,4 +1,4 @@
-// Fixed review ladder (Ali, v29): 1, 3, 7, 15, 30, 60, 120, 365 days. Replaces the FSRS gaps of v26-v28.
+// Fixed review ladder (Ali, v30): 1, 3, 7, 15, 30, 60, 120, 365 days. Replaces the FSRS gaps of v26-v28.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 const html = fs.readFileSync(new URL('../public/index.html', import.meta.url), 'utf8');

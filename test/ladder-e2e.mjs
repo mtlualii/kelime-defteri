@@ -1,4 +1,4 @@
-// Fixed ladder in the real review (v29): "Knew it" button shows the next step and saves it; a miss restarts;
+// Fixed ladder in the real review (v30): "Knew it" button shows the next step and saves it; a miss restarts;
 // a word missed 5 times and then known comes back in 3 days; old FSRS words between steps move to the next step.
 import assert from 'node:assert/strict';
 import { chromium } from './pw.mjs';
