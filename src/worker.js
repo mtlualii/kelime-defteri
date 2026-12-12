@@ -12,7 +12,7 @@ import Anthropic from '@anthropic-ai/sdk';
 import { buildPushPayload } from '@block65/webcrypto-web-push';
 import { todayIn, timeIn, remindDue, validTime, dueWords, reminderText } from './remind.js';
 import { parseJSON } from './util.js';
-import { shouldAutoAdd, autoWordPrompt, autoDoc, pickSeed, mergeData, collocCandidates, collocPrompt, collocDoc, pairMissing, arabicAutoWords, ALL_LANGS, DEFAULT_LANGS } from './autoword.js';
+import { mergeData, collocCandidates, collocPrompt, collocDoc, pairMissing, arabicAutoWords, ALL_LANGS, DEFAULT_LANGS } from './autoword.js';
 
 const JSON_HEADERS = { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' };
 const json = (obj, status = 200) => new Response(JSON.stringify(obj), { status, headers: JSON_HEADERS });
@@ -48,42 +48,19 @@ export class Store extends DurableObject {
     return { syncedAt: rec.syncedAt, words: rec.words.length, serverOnly: rec.words.length - incoming.words.length };
   }
 
-  async wipe() { await this.ctx.storage.put('data', { words: [], days: {}, deleted: {}, syncedAt: new Date().toISOString() }); await this.ctx.storage.delete('lastAuto'); await this.ctx.storage.delete('collocDone'); }
+  async wipe() { await this.ctx.storage.put('data', { words: [], days: {}, deleted: {}, syncedAt: new Date().toISOString() }); await this.ctx.storage.delete('collocDone'); }
 
-  async getSettings() { return Object.assign({ autoWord: true, remindAt: '08:35', langs: DEFAULT_LANGS }, (await this.ctx.storage.get('settings')) || {}); }
+  async getSettings() {
+    const s = Object.assign({ remindAt: '08:35', langs: DEFAULT_LANGS }, (await this.ctx.storage.get('settings')) || {});
+    delete s.autoWord;   // the word of the day was removed (Ali, 2026-12-12); drop its old switch
+    return s;
+  }
   async setSettings(patch) {
     const cur = await this.getSettings();
-    if (typeof patch.autoWord === 'boolean') cur.autoWord = patch.autoWord;
     if (validTime(patch.remindAt)) cur.remindAt = patch.remindAt;
     if (Array.isArray(patch.langs)) { const v = ALL_LANGS.filter((l) => patch.langs.includes(l)); if (v.length) cur.langs = v; }
     await this.ctx.storage.put('settings', cur);
     return cur;
-  }
-
-  /** Word of the day: adds one related word when the owner added none yesterday. force skips the day checks. */
-  async autoWord({ force = false, now = Date.now(), tz } = {}) {
-    const data = await this.getData();
-    const settings = await this.getSettings();
-    const subs = Object.values(await this.listSubs());
-    tz = tz || (subs[0] && subs[0].tz) || 'Europe/Istanbul';
-    const decision = shouldAutoAdd({ data, settings: force ? {} : settings, lastAuto: force ? null : await this.ctx.storage.get('lastAuto'), tz, now });
-    if (!decision.add && !(force && decision.reason !== 'no_words')) return { added: false, reason: decision.reason };
-    const recent = (await this.ctx.storage.get('autoSeeds')) || [];
-    let doc = null, seed = null;
-    for (let attempt = 0; attempt < 2 && !doc; attempt++) {
-      seed = pickSeed(data.words, recent);
-      const r = await callModel(this.env, autoWordPrompt(data.words, settings.langs, seed));
-      doc = autoDoc(r, data.words, decision.today, new Date(now).toISOString(), settings.langs, seed);
-    }
-    if (!doc) return { added: false, reason: 'no_usable_word' };
-    // remember the last few starting words so the next days start somewhere else
-    await this.ctx.storage.put('autoSeeds', [String(seed.term || seed.typed).toLocaleLowerCase('tr-TR'), ...recent].slice(0, 10));
-    const fresh = await this.getData();   // re-read: a sync may have landed while the model was thinking
-    fresh.words = [doc, ...(fresh.words || [])];
-    fresh.syncedAt = new Date().toISOString();
-    await this.ctx.storage.put('data', fresh);
-    await this.ctx.storage.put('lastAuto', decision.today);
-    return { added: true, word: doc };
   }
 
   /**
@@ -234,14 +211,7 @@ export class Store extends DurableObject {
       if (remindDue(timeIn(tz, new Date(now)), settings.remindAt, entry.lastDay, todayIn(tz, new Date(now)))) due.push(endpoint);
     }
     if (migrated) await this.ctx.storage.put('subs', subs);
-    // no phone subscribed: still add the word of the day at the chosen time (Istanbul clock)
-    if (!due.length) {
-      const tz = 'Europe/Istanbul';
-      if (!Object.keys(subs).length && timeIn(tz, new Date(now)) >= settings.remindAt) {
-        try { await this.autoWord({ now, tz }); } catch (e) { console.error('auto-word', e && e.message); }
-      }
-      return { ran: false, remindAt: settings.remindAt };
-    }
+    if (!due.length) return { ran: false, remindAt: settings.remindAt };
     const out = await this.remind({ auto: true, now, only: new Set(due) });
     const after = await this.listSubs();   // mark today's run done for each phone (removed ones are gone)
     for (const endpoint of due) if (after[endpoint]) after[endpoint].lastDay = todayIn(after[endpoint].tz, new Date(now));
@@ -250,15 +220,10 @@ export class Store extends DurableObject {
   }
 
   async remind({ dry = false, force = false, auto = false, now = Date.now(), only = null } = {}) {
-    let autoRes = null;
-    if (auto && !dry) {
-      try { autoRes = await this.autoWord({ now }); } catch (e) { autoRes = { added: false, reason: 'error', error: String((e && e.message) || e) }; }
-    }
-    const daily = autoRes && autoRes.added ? autoRes.word : null;
     const data = await this.getData();
     const subs = await this.listSubs();
     const words = data ? data.words : [];
-    const out = { at: new Date(now).toISOString(), subs: Object.keys(subs).length, sent: 0, skipped: 0, removed: 0, results: [], auto: autoRes ? { added: autoRes.added, reason: autoRes.reason, term: daily ? daily.term : undefined } : undefined };
+    const out = { at: new Date(now).toISOString(), subs: Object.keys(subs).length, sent: 0, skipped: 0, removed: 0, results: [] };
     for (const [endpoint, entry] of Object.entries(subs)) {
       if (only && !only.has(endpoint)) continue;
       const today = todayIn(entry.tz, new Date(now));
@@ -267,7 +232,7 @@ export class Store extends DurableObject {
       if (!due.length && !force) { out.skipped++; out.results.push({ endpoint: short, today, due: 0, status: 'nothing_due' }); continue; }
       const message = {
         title: 'Word Notebook',
-        body: (due.length ? reminderText(due) : 'Test notification: notifications work 🎉') + (daily ? '\n✨ Word of the day: ' + daily.term + ' = ' + ([daily.tr].concat(Object.keys(daily.example || {}).map((l) => daily[l])).find((v) => v && v !== daily.term) || '') : ''),
+        body: (due.length ? reminderText(due) : 'Test notification: notifications work 🎉'),
         url: '/#tekrar',
         tag: 'kd-' + today,
         badge: due.length,
@@ -300,7 +265,7 @@ async function readBody(req) {
   try { return await req.json(); } catch (e) { return null; }
 }
 
-/** One model call that must answer with JSON; throws the SDK's errors. Used by the morning word of the day. */
+/** One model call that must answer with JSON; throws the SDK's errors. Used for the collocates. */
 async function callModel(env, prompt) {
   if (!env.ANTHROPIC_API_KEY) throw new Error('ANTHROPIC_API_KEY missing');
   const client = new Anthropic({ apiKey: env.ANTHROPIC_API_KEY, baseURL: env.ANTHROPIC_BASE_URL || undefined, maxRetries: 1, timeout: 90_000 });
@@ -387,10 +352,6 @@ async function api(req, env, url) {
   if (path === '/api/tick' && method === 'POST') {
     const at = url.searchParams.get('at');
     return json(await s.tick({ now: at ? Date.parse(at) : Date.now(), reset: url.searchParams.get('reset') === '1' }));
-  }
-  if (path === '/api/auto-word' && method === 'POST') {
-    try { return json(await s.autoWord({ force: url.searchParams.get('force') === '1' })); }
-    catch (e) { console.error('auto-word error', e && e.message); return fail(502, 'upstream', 'Could not create the word of the day.'); }
   }
   if (path === '/api/collocations' && (method === 'GET' || method === 'POST')) {
     try { return json(await s.collocations({ dry: method === 'GET', max: Math.min(20, Number(url.searchParams.get('max')) || 3) })); }

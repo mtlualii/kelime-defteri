@@ -1,6 +1,5 @@
-// "Word of the day": when the owner added no word yesterday, the morning run adds one new word
-// close to one saved word picked at random. Pure helpers, unit tested in Node.
-import { todayIn } from './remind.js';
+// Words the app adds by itself: the collocate at the 14-day step (the daily "word of the day" was removed
+// on Ali's request, 2026-12-12). Pure helpers, unit tested in Node.
 
 export const ALL_LANGS = ['de', 'en', 'zh', 'hi', 'es', 'ar', 'fr', 'bn', 'pt', 'ru', 'id', 'tr'];
 const LANG_EN = { en: 'English', zh: 'Mandarin Chinese (simplified characters, then pinyin in parentheses)', hi: 'Hindi (Devanagari, then Latin transliteration in parentheses)', es: 'Spanish', ar: 'Arabic (Arabic script, then Latin transliteration in parentheses)', fr: 'French', bn: 'Bengali (Bengali script, then Latin transliteration in parentheses)', pt: 'Portuguese', ru: 'Russian (Cyrillic, then Latin transliteration in parentheses)', id: 'Indonesian', de: 'German', tr: 'Turkish' };
@@ -25,28 +24,6 @@ export function arabicAutoWords(words) {
   return (words || []).filter((w) => w && w.id && isArabic(w) && (w.auto || w.from || w.link));
 }
 
-/** Local calendar day before `today` (YYYY-MM-DD). */
-export function dayBefore(today) {
-  const d = new Date(today + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() - 1);
-  return d.toISOString().slice(0, 10);
-}
-
-/** True when the owner added nothing on `day` (auto words don't count). */
-export function addedNothingOn(data, day, tz) {
-  if ((((data.days || {})[day]) || {}).added > 0) return false;
-  return !(data.words || []).some((w) => w && !w.auto && w.createdAt && todayIn(tz, new Date(w.createdAt)) === day);
-}
-
-/** Decide whether this morning's run should add a word. Returns { add, today, reason }. */
-export function shouldAutoAdd({ data, settings, lastAuto, tz, now = Date.now() }) {
-  const today = todayIn(tz, new Date(now));
-  if (settings && settings.autoWord === false) return { add: false, today, reason: 'off' };
-  if (!data || !(data.words || []).length) return { add: false, today, reason: 'no_words' };
-  if (lastAuto === today) return { add: false, today, reason: 'already_today' };
-  if (!addedNothingOn(data, dayBefore(today), tz)) return { add: false, today, reason: 'owner_added' };
-  return { add: true, today, reason: 'ok' };
-}
-
 // Same rule as the app (public/index.html): the hint is in the word's own language so it does not give the answer away.
 export const SENSE_RULE = 'written in the word\'s OWN language (the language of "lang", never English or another target language unless the word itself is in it), 2 to 6 words, like a short gloss in a monolingual dictionary that tells the meanings apart. It must not contain the word itself or any of its translations, so it does not give the answer away. E.g. English leave: to go away from; German verlassen: weggehen von; Turkish yüz: insanın yüzü';
 
@@ -65,49 +42,6 @@ const fieldsFor = (langs) => [
 
 
 const seedKey = (w) => str(w.term || w.typed).toLocaleLowerCase('tr-TR');
-
-/**
- * Picks one of the owner's own saved words at random as today's starting point, so the word of the
- * day wanders across the notebook instead of drifting to its overall (often abstract) theme.
- * Auto-added words are never seeds; seeds used recently are skipped while others remain.
- */
-export function pickSeed(words, recent = [], rand = Math.random) {
-  const own = (words || []).filter((w) => w && !w.auto && seedKey(w));
-  const pool = own.length ? own : (words || []).filter((w) => w && seedKey(w));
-  if (!pool.length) return null;
-  const skip = new Set((recent || []).map((t) => String(t).toLocaleLowerCase('tr-TR')));
-  const fresh = pool.filter((w) => !skip.has(seedKey(w)));
-  const from = fresh.length ? fresh : pool;
-  return from[Math.floor(rand() * from.length) % from.length];
-}
-
-/** Prompt asking for one new word close to `seed` (one saved word), not to the notebook as a whole. */
-export function autoWordPrompt(words, langs, seed) {
-  langs = pickLangs(langs);
-  const line = (w) => str(w.term || w.typed) + ' [' + str(w.lang) + '] = ' + str(w.en || w.tr || w[langs.find((l) => w[l])]);
-  const list = words.slice(0, 300).map((w) => '- ' + line(w));
-  seed = seed || pickSeed(words);
-  return [
-    'You are a precise multilingual dictionary for a language learner. Write notes and explanations in English.',
-    'Today\'s starting word, picked at random from the learner\'s notebook: ' + (seed ? line(seed) : '(none)'),
-    '',
-    'Pick ONE new word for them to learn today that is close to that starting word: the same topic or everyday situation, a word that often appears next to it, or a near neighbour in meaning. Stay with the starting word\'s own subject; do not drift to abstract or philosophical concepts unless the starting word itself is one.',
-    ...(seed && isArabic(seed)
-      ? ['The starting word is Arabic, but NEVER give an Arabic word: give a ' + langNameOf(autoLang('ar', langs)) + ' word (lang ' + autoLang('ar', langs) + ') close to its meaning' + (seed[autoLang('ar', langs)] ? ' (' + str(seed[autoLang('ar', langs)]) + ')' : '') + '.']
-      : ['Use the same language as the starting word (' + str(seed && seed.lang) + '). Never give an Arabic word.']),
-    LEVEL_RULE,
-    '',
-    'For reference only, so you do not repeat them, these are all the words they have saved (word [language] = meaning):',
-    list.join('\n'),
-    'The new word must NOT be any saved word, a form of one, or a translation of one. Prefer a genuinely useful word.',
-    '',
-    'Reply with ONLY one JSON object and no other text, with exactly these keys:',
-    '{' + fieldsFor(langs).replace('how this word relates to the learner\'s words', 'how this word relates to the starting word') + '}',
-    '',
-    'Target languages: ' + langs.join(', ') + '. Rules: every target language field must be filled. Every example sentence must contain the word itself in that language (its translation there, an inflected form is fine). Use natural, modern wording.',
-  ].join('\n');
-}
-
 const norm = (s) => str(s).toLocaleLowerCase('tr-TR').replace(/^(der|die|das|to|the|a|an)\s+/, '').replace(/\s*\(.*\)\s*$/, '');
 
 /** Turns the model's JSON into a word document like the app saves. Returns null when unusable or a duplicate. */

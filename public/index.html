@@ -352,7 +352,6 @@ details.settings .stack { padding-top: 12px; }
 .grp[data-k="1"] .gname { color: var(--danger); }
 #all:has(.grp) { display: block; }
 
-#autoBtn.on { background: var(--accent-soft); color: var(--accent); border-color: transparent; }
 .autob { font-size: .8em; }
 /* connected words: a small tree from the first word down to its collocates / words of the day */
 .word .tree { display: grid; gap: 4px; font-size: 14px; }
@@ -639,7 +638,7 @@ main .wrap { padding-bottom: calc(104px + env(safe-area-inset-bottom, 0px)); }
             <button class="btn small" type="button" id="pushBtn">Turn on notifications</button>
           </div>
           <div class="srow">
-            <div class="grow"><b>Reminder time</b><p class="hint">The word of the day is added at this time too.</p></div>
+            <div class="grow"><b>Reminder time</b></div>
             <input type="time" id="remindAt" value="08:35" step="300" aria-label="Reminder time">
           </div>
           <div class="notice" id="iosNotice" hidden><span>For notifications on iPhone: in Safari tap Share → Add to Home Screen, open the app from the home screen, enter your password and tap "Turn on notifications".</span></div>
@@ -647,10 +646,6 @@ main .wrap { padding-bottom: calc(104px + env(safe-area-inset-bottom, 0px)); }
             <div><b>Translation languages</b><p class="hint">Translations and example sentences come in the languages you pick. A language you turn off is hidden and not asked in reviews; its saved translations are kept.</p></div>
             <details class="dd" id="langDD"><summary><span id="langSum">English, German, Turkish</span></summary><div class="ddmenu" id="langToggles"></div></details>
             <button class="btn small" type="button" id="fillBtn" hidden>Fill in missing translations</button>
-          </div>
-          <div class="srow">
-            <div class="grow"><b>Word of the day</b><p class="hint" id="autoHint">If you add no word on a day, a new word related to your words is added the next day at reminder time.</p></div>
-            <button class="btn small on" type="button" id="autoBtn" aria-pressed="true">On</button>
           </div>
           <div class="srow">
             <div class="grow"><b>Reset progress</b><p class="hint">Every word goes back to new and is asked again today. No words are deleted.</p></div>
@@ -1949,7 +1944,7 @@ main .wrap { padding-bottom: calc(104px + env(safe-area-inset-bottom, 0px)); }
     try {
       const r = await api('POST', '/api/sync', { words: data.words, days: data.days, deleted: data.deleted });
       setSyncHint('Backed up · ' + fmtTime(r.syncedAt) + ' · ' + r.words + ' words');
-      if (r.serverOnly > 0) setTimeout(pullFromServer, 0);   // the server has a word this phone hasn't seen (word of the day)
+      if (r.serverOnly > 0) setTimeout(pullFromServer, 0);   // the server has a word this phone hasn't seen (a collocate)
     } catch (err) {
       dirty = true; setSyncHint('Backup failed: ' + apiCopy(err.code));
     } finally {
@@ -2171,7 +2166,7 @@ main .wrap { padding-bottom: calc(104px + env(safe-area-inset-bottom, 0px)); }
     LANGS = ALL_LANGS.filter((x) => next.includes(x));
     try { localStorage.setItem('kd.langs', JSON.stringify(LANGS)); } catch (err) {}
     applyLangs(); renderAll();
-    if (save && getToken()) api('POST', '/api/settings', { langs: LANGS }).catch(() => {});   // the word of the day uses them too
+    if (save && getToken()) api('POST', '/api/settings', { langs: LANGS }).catch(() => {});   // the collocates use them too
   }
   // fill in the picked languages for words saved before they were picked (20 words per request)
   function fillPrompt(batch) {
@@ -2263,16 +2258,6 @@ main .wrap { padding-bottom: calc(104px + env(safe-area-inset-bottom, 0px)); }
     try { const r = await api('POST', '/api/settings', { remindAt: v }); remindAt = r.settings.remindAt; e.target.value = remindAt; toast('Reminder time: ' + remindAt); refreshSettings({ settings: r.settings }); }
     catch (err) { toast('Couldn\'t save the time: ' + apiCopy(err.code)); e.target.value = remindAt; }
   });
-  function setAutoBtn(on) { const b = $('#autoBtn'); b.textContent = on ? 'On' : 'Off'; b.setAttribute('aria-pressed', String(on)); b.classList.toggle('on', on); }
-  $('#autoBtn').addEventListener('click', async () => {
-    if (!getToken()) { showTokenCard(); return; }
-    const b = $('#autoBtn'); const next = b.getAttribute('aria-pressed') !== 'true';
-    b.disabled = true;
-    try { const r = await api('POST', '/api/settings', { autoWord: next }); setAutoBtn(r.settings.autoWord !== false); toast(r.settings.autoWord !== false ? 'Word of the day on.' : 'Word of the day off.'); }
-    catch (err) { toast('Couldn\'t save the setting: ' + apiCopy(err.code)); }
-    b.disabled = false;
-  });
-
   async function refreshSettings(me) {
     refreshTokenHint();
     const ps = await pushState();
@@ -2282,12 +2267,12 @@ main .wrap { padding-bottom: calc(104px + env(safe-area-inset-bottom, 0px)); }
     else if (ps === 'denied') { btn.hidden = true; hint.textContent = 'Notifications are blocked; allow them in your browser or app settings.'; }
     else { btn.hidden = false; btn.textContent = ps === 'on' ? 'Turn off' : 'Turn on notifications'; hint.textContent = (ps === 'on' ? 'On. ' : '') + 'Every day at ' + remindAt + ' it reminds you of the words due for review.'; }
     $('#pushNudge').hidden = !(ps === 'off' && getToken() && !lsGet(NUDGE_KEY)) ;
-    if (me && me.settings && Array.isArray(me.settings.langs)) {   // keep the phone and the server (word of the day) on the same languages
+    if (me && me.settings && Array.isArray(me.settings.langs)) {   // keep the phone and the server (collocates) on the same languages
       let local = null; try { local = localStorage.getItem('kd.langs'); } catch (e) {}
       if (!local) setLangs(me.settings.langs, false);
       else if (me.settings.langs.join() !== LANGS.join()) api('POST', '/api/settings', { langs: LANGS }).catch(() => {});
     }
-    if (me && me.settings) { setAutoBtn(me.settings.autoWord !== false); if (me.settings.remindAt) { remindAt = me.settings.remindAt; $('#remindAt').value = remindAt; if (ps !== 'unsupported' && ps !== 'denied') hint.textContent = (ps === 'on' ? 'On. ' : '') + 'Every day at ' + remindAt + ' it reminds you of the words due for review.'; } }
+    if (me && me.settings) { if (me.settings.remindAt) { remindAt = me.settings.remindAt; $('#remindAt').value = remindAt; if (ps !== 'unsupported' && ps !== 'denied') hint.textContent = (ps === 'on' ? 'On. ' : '') + 'Every day at ' + remindAt + ' it reminds you of the words due for review.'; } }
     if (me && me.lastRemind && me.lastRemind.at) $('#lastRemind').textContent = 'Last sent: ' + fmtTime(me.lastRemind.at) + ' · ' + me.lastRemind.sent + ' notification' + (me.lastRemind.sent === 1 ? '' : 's');
   }
 
