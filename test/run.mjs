@@ -10,7 +10,7 @@ import path from 'node:path';
 const UNIT = [
   'remind-test',      // daily reminder: local time zones, due words, push text
   'push-test',        // Web Push payload encryption + VAPID signature
-  'autoword-test',    // word of the day: when to add, seed choice, merge rules
+  'autoword-test',    // auto word docs + merge rules; the word of the day stays removed
   'colloc-test',      // collocates at the 14-day step
   'arabic-test',      // auto-added words are never Arabic, level rules, cleanup
   'pair-test',        // collocate example sentences use both words together
@@ -24,7 +24,7 @@ const APP = [
   'leech-badge-e2e',  // tricky words (4 misses) get a memory tip; due count on the app icon
   'review-day-test',  // review card shows "Day N review" next to the word
   'fsrs-e2e',         // FSRS in the real review: easy vs hard word, old ladder words, miss keeps it harder
-  'autoword-e2e',     // word of the day through the server + push
+  'autoword-e2e',     // morning run adds no word of the day; reminder time once a day
   'colloc-e2e',       // collocate added at the 14-day step, linked by `from`
   'pair-e2e',         // collocate examples use both words; one retry when one is missing
   'ar-cleanup-e2e',   // one-time removal of auto-added Arabic words

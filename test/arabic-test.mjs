@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { autoDoc, autoLang, autoWordPrompt, collocPrompt, collocDoc, arabicAutoWords, mergeData } from '../src/autoword.js';
+import { autoDoc, autoLang, collocPrompt, collocDoc, arabicAutoWords, mergeData } from '../src/autoword.js';
 const L = ['de', 'en', 'tr'];
 const tandi = { id: 'm1', term: 'تندّى (tandı)', lang: 'ar', langName: 'Arabic', de: 'befeuchten', en: 'to become moist', tr: 'nemlenmek', interval: 30 };
 // auto words are never Arabic
@@ -8,7 +8,6 @@ const arR = { lang: 'ar', langName: 'Arabic', source: 'ندى (nada)', de: 'der 
 assert.equal(autoDoc(arR, [tandi], 't', 'n', L, tandi), null, 'Arabic word of the day rejected');
 assert.equal(collocDoc(arR, [tandi], 't', 'n', L, tandi), null, 'Arabic collocate rejected');
 assert.equal(autoDoc({ ...arR, lang: 'de', langName: 'German' }, [tandi], 't', 'n', L, tandi).term, 'der Tau', 'German one kept');
-assert.match(autoWordPrompt([tandi], L, tandi), /NEVER give an Arabic word: give a German word \(lang de\).*befeuchten/);
 assert.match(collocPrompt([tandi], L, tandi), /German equivalent "befeuchten"/);
 assert.match(collocPrompt([tandi], L, tandi), /Use German \(de\)/);
 // cleanup picks only auto Arabic words
@@ -21,6 +20,5 @@ const out = mergeData({ words: [tandi], deleted: { a1: '2026-12-07T15:00:00Z' } 
 assert.deepEqual(out.words.map((w) => w.id), ['m1']);
 console.log('arabic OK');
 // no very easy (A1/A2) auto words
-assert.match(autoWordPrompt([tandi], L, tandi), /B1 or higher. NEVER give a very easy A1\/A2 noun, adjective or adverb.*Verbs are the exception/);
 assert.match(collocPrompt([tandi], L, tandi), /B1 or higher/);
 console.log('level OK');
