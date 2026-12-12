@@ -19,7 +19,7 @@ const UNIT = [
 const APP = [
   'e2e',              // password, add word + translate, save, sync, review, delete, settings screen, 2nd device, push plumbing
   'langs-test',       // translation languages (12, default DE·EN·TR), fill missing, reset asks first, auto-detect only
-  'write-review',     // typed-meaning review, Didn't know / Knew it only
+  'write-review',     // typed-meaning review, Didn't know / Knew it only, typing only (no mic)
   'miss-reset-test',  // Didn't know starts the word over, back tomorrow
   'leech-badge-e2e',  // tricky words (4 misses) get a memory tip; due count on the app icon
   'review-day-test',  // review card shows "Day N review" next to the word
@@ -36,7 +36,6 @@ const APP = [
   'fold-test',        // collapsible "Recent" stays as left
   'update-test',      // app updates itself (service worker version)
   'tts-test',         // Read-aloud buttons everywhere + iOS speech quirks
-  'speak-review',     // speak-aloud answers: mic fills the field, lenient check, hidden when unsupported
 ];
 
 const root = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');

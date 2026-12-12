@@ -4,12 +4,15 @@ const b = await chromium.launch();
 const ctx = await b.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, locale: 'tr-TR' });
 const p = await ctx.newPage(); const errs = [];
 p.on('pageerror', (e) => errs.push(e.message));
+// a browser with speech recognition still gets no mic button: answers are typed only (mic removed in v28)
+await p.addInitScript(() => { window.SpeechRecognition = window.webkitSpeechRecognition = function () {}; });
 await p.addInitScript(() => { localStorage.setItem('kd.token', 'test-sifre'); localStorage.setItem('kd.settings', JSON.stringify({ quiz: 'card', mode: 'word', limit: 20 })); });
 await p.goto('http://127.0.0.1:8787/#tekrar', { waitUntil: 'networkidle' });
 await p.click('#startBtn');
 await p.waitForSelector('#writeBox input');
 const front = await p.textContent('.rcard .big'); console.log('front:', front);
 const langs = await p.$$eval('#writeBox input', (xs) => xs.map((x) => x.dataset.l)); console.log('asks:', langs);
+assert.equal(await p.$$eval('.mic, [aria-label="Say it"]', (xs) => xs.length), 0, 'no mic button in the review');
 await p.screenshot({ path: 'test/out/write-1.png' });
 // card 1 (ta'n): en right with a typo-free alternative, de wrong, tr blank -> Didn't know suggested
 await p.fill('#writeBox input[data-l="en"]', 'Reproach');
@@ -26,7 +29,13 @@ await p.waitForSelector('#writeBox input');
 console.log('front2:', await p.textContent('.rcard .big'));
 const w = await p.evaluate(() => JSON.parse(localStorage.getItem('kd.data')).words.find((x) => document.querySelector('.rcard .big').textContent === x.term));
 const plain = (s) => s.split(/[,;/]/)[0].replace(/ş/g,'s').replace(/ı/g,'i').replace(/ä/g,'a').replace(/ü/g,'u').replace(/ö/g,'o').replace(/ç/g,'c').replace(/ğ/g,'g');
-for (const l of langs.length ? await p.$$eval('#writeBox input', (xs) => xs.map((x) => x.dataset.l)) : []) await p.fill(`#writeBox input[data-l="${l}"]`, plain(w[l]));
+// a background sync can redraw the card while we type (a pre-existing race that flaked ~1 in 4 runs): wait for it, then fill until all fields hold
+await p.waitForLoadState('networkidle');
+for (let tries = 0; tries < 5; tries++) {
+  for (const l of await p.$$eval('#writeBox input', (xs) => xs.map((x) => x.dataset.l))) await p.fill(`#writeBox input[data-l="${l}"]`, plain(w[l]));
+  await p.waitForTimeout(150);
+  if (await p.$$eval('#writeBox input', (xs) => xs.every((x) => x.value))) break;
+}
 await p.press('#writeBox input:last-of-type', 'Enter').catch(() => {});
 await p.click('#writeBox button[type=submit]').catch(() => {});
 await p.waitForSelector('.answer');
