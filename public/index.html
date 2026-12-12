@@ -281,13 +281,6 @@ input[type="checkbox"] { width: 20px; height: 20px; accent-color: var(--accent);
 .writebox .wrow { display: grid; grid-template-columns: 34px 1fr; gap: 10px; align-items: center; }
 .writebox input { width: 100%; font: inherit; font-family: var(--font-display); font-size: 18px; font-weight: 500; color: var(--fg); background: var(--bg); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; }
 .writebox .btn.ghost { justify-self: center; }
-.writebox .wrow.wmic { grid-template-columns: 34px 1fr 38px; }
-.typebox .trow2 { display: grid; grid-template-columns: 1fr 44px; gap: 8px; align-items: center; }
-.mic { display: inline-grid; place-items: center; width: 38px; height: 38px; border-radius: 50%; border: 1px solid var(--line); background: var(--bg); color: var(--muted); cursor: pointer; padding: 0; }
-.mic svg { width: 18px; height: 18px; stroke: currentColor; fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
-.mic.on { background: var(--accent); border-color: var(--accent); color: #fff; animation: micPulse 1.2s ease-in-out infinite; }
-@keyframes micPulse { 50% { box-shadow: 0 0 0 6px var(--accent-soft); } }
-.mic[hidden] { display: none !important; }
 .rcard .arow .you { display: block; font-size: 14px; font-weight: 400; margin-top: 2px; }
 .rcard .arow.ok .you { color: var(--ok); }
 .rcard .arow.no .you { color: var(--danger); }
@@ -856,60 +849,6 @@ main .wrap { padding-bottom: calc(104px + env(safe-area-inset-bottom, 0px)); }
     speak(from ? from.value : b.dataset.say, b.dataset.lang, b);
   }, true);
 
-  // ---------- speak-aloud answers (speech recognition) ----------
-  // Saying the word out loud helps it stick. The mic fills the answer field; the normal lenient check judges it.
-  // Where the browser has no speech recognition (or it is blocked, e.g. some iOS home-screen apps) the mic is hidden.
-  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-  let micOff = false;
-  const listen = { r: null, btn: null };
-  const MIC_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>';
-  const canListen = () => !!SR && !micOff;
-  const micHTML = (lang, target) => canListen() ? '<button class="mic" type="button" data-lang="' + esc(lang) + '" data-for="' + esc(target) + '" aria-label="Say it">' + MIC_SVG + '</button>' : '';
-  function stopListening() { const r = listen.r; listen.r = null; if (listen.btn) listen.btn.classList.remove('on'); listen.btn = null; if (r) { try { r.abort(); } catch (e) {} } }
-  function startListening(btn) {
-    const inp = document.querySelector(btn.dataset.for); if (!inp) return;
-    const was = listen.btn; stopListening(); if (was === btn) return;   // tap again to stop
-    try { stopSpeech(); } catch (e) {}
-    let r;
-    try { r = new SR(); } catch (e) { micOff = true; document.querySelectorAll('.mic').forEach((m) => { m.hidden = true; }); toast('Speech input isn\'t available here. Please type.'); return; }
-    r.lang = TTS_LANG[btn.dataset.lang] || btn.dataset.lang || 'en-US';
-    r.interimResults = true; r.maxAlternatives = 4; r.continuous = false;
-    listen.r = r; listen.btn = btn; btn.classList.add('on');
-    const before = inp.value;
-    let heard = false;
-    r.onresult = (ev) => {
-      if (listen.r !== r) return;
-      let text = ''; let alts = [];
-      for (let i = 0; i < ev.results.length; i++) {
-        const res = ev.results[i]; text += res[0].transcript;
-        if (res.isFinal) for (let j = 0; j < res.length; j++) alts.push(res[j].transcript);
-      }
-      text = text.trim().replace(/[.!?。]+$/, '');
-      if (text) { heard = true; inp.value = text; }
-      if (alts.length) inp.dataset.alts = JSON.stringify(alts.map((a) => a.trim().replace(/[.!?。]+$/, '')).filter(Boolean));
-    };
-    r.onerror = (ev) => {
-      if (listen.r !== r) return;
-      const err = ev && ev.error;
-      if (err === 'not-allowed' || err === 'service-not-allowed' || err === 'audio-capture') {
-        micOff = true; document.querySelectorAll('.mic').forEach((m) => { m.hidden = true; });
-        toast(err === 'audio-capture' ? 'No microphone found. Please type.' : 'Speech input is blocked here. Allow the microphone, or type.');
-      } else if (err === 'no-speech') toast('I didn\'t hear anything. Tap the mic and say it again.');
-      stopListening();
-    };
-    r.onend = () => { if (listen.r !== r) return; listen.r = null; btn.classList.remove('on'); listen.btn = null; if (!heard) inp.value = before; };
-    if (before) delete inp.dataset.alts;
-    try { r.start(); } catch (e) { stopListening(); toast('Speech input isn\'t available here. Please type.'); }
-  }
-  document.addEventListener('click', (e) => {
-    const b = e.target.closest('.mic'); if (!b) return;
-    e.preventDefault(); e.stopPropagation(); startListening(b);
-  }, true);
-  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') stopListening(); });
-  // a spoken answer counts if any of the recognizer's alternatives matches (it may hear "dinginlik" as "dingin lik")
-  document.addEventListener('input', (e) => { const t = e.target; if (t && t.dataset && t.dataset.alts && e.isTrusted) delete t.dataset.alts; }, true);
-  const spokenAlts = (inp) => { try { return JSON.parse((inp && inp.dataset.alts) || '[]'); } catch (e) { return []; } };
-
   function allWords() { return state.local.concat(state.words); }
   function wordById(id) { return allWords().find((w) => w.id === id) || null; }
   const isDue = (w, day) => !w.due || w.due <= (day || todayISO());
@@ -1370,10 +1309,8 @@ main .wrap { padding-bottom: calc(104px + env(safe-area-inset-bottom, 0px)); }
     const w = wordById(id); if (!w) return;
     const rows = backOf(w).map((row) => {
       const inp = document.querySelector('#writeBox input[data-l="' + row.lang + '"]');
-      let typed = inp ? inp.value.trim() : '';
-      const exp = expectedOf(w, row.lang);
-      if (typed && !localMatch(typed, exp)) { const alt = spokenAlts(inp).find((a) => localMatch(a, exp)); if (alt) typed = alt; }
-      return { lang: row.lang, text: row.text, typed, ok: localMatch(typed, exp), note: '' };
+      const typed = inp ? inp.value.trim() : '';
+      return { lang: row.lang, text: row.text, typed, ok: localMatch(typed, expectedOf(w, row.lang)), note: '' };
     });
     const ask = rows.filter((r) => r.typed && !r.ok);
     if (ask.length && state.sample && !state.sampleOff) {
@@ -1486,7 +1423,6 @@ main .wrap { padding-bottom: calc(104px + env(safe-area-inset-bottom, 0px)); }
   }
 
   function renderReview() {
-    stopListening();
     const el = $('#rev'); if (!el) return;
     const words = allWords();
     const due = dueWords();
@@ -1557,12 +1493,12 @@ main .wrap { padding-bottom: calc(104px + env(safe-area-inset-bottom, 0px)); }
       if (quiz === 'choice') {
         html += '<div class="opts">' + choices.map((c) => '<button class="opt" type="button" data-c="' + esc(c) + '">' + esc(c) + '</button>').join('') + '</div>';
       } else if (quiz === 'type') {
-        html += '<div class="typebox"><div class="trow2"><input type="text" id="typeIn" placeholder="…" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="done" autocomplete="off">' + micHTML(answerOf(w).lang, '#typeIn') + '</div><button class="btn primary block" type="button" id="checkBtn">Check</button></div>';
+        html += '<div class="typebox"><input type="text" id="typeIn" placeholder="…" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="done" autocomplete="off"><button class="btn primary block" type="button" id="checkBtn">Check</button></div>';
       } else {
         const ask = backOf(w);
         html += '<form class="writebox" id="writeBox" autocomplete="off">' + ask.map((row, i) =>
-            '<label class="wrow' + (canListen() ? ' wmic' : '') + '"><span class="' + chipCls(row.lang) + '">' + esc(chipTxt(row.lang)) + '</span>' +
-            '<input type="text" data-l="' + row.lang + '" placeholder="' + esc(row.lang === w.lang ? 'The word itself' : LANG_NAME[row.lang] || 'The word itself') + '" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="' + (i === ask.length - 1 ? 'done' : 'next') + '"' + (rev.checking ? ' disabled' : '') + '>' + micHTML(row.lang, '#writeBox input[data-l="' + row.lang + '"]') + '</label>').join('') +
+            '<label class="wrow"><span class="' + chipCls(row.lang) + '">' + esc(chipTxt(row.lang)) + '</span>' +
+            '<input type="text" data-l="' + row.lang + '" placeholder="' + esc(row.lang === w.lang ? 'The word itself' : LANG_NAME[row.lang] || 'The word itself') + '" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="' + (i === ask.length - 1 ? 'done' : 'next') + '"' + (rev.checking ? ' disabled' : '') + '></label>').join('') +
           '<button class="btn primary block" type="submit"' + (rev.checking ? ' disabled' : '') + '>' + (rev.checking ? 'Checking…' : 'Check') + '</button>' +
           '<button class="btn small ghost" type="button" id="revealBtn"' + (rev.checking ? ' disabled' : '') + '>I don\'t know, show the answer</button></form>';
       }
@@ -1610,9 +1546,8 @@ main .wrap { padding-bottom: calc(104px + env(safe-area-inset-bottom, 0px)); }
     }
     if (!rev.revealed && quiz === 'type') {
       const inp = $('#typeIn'); const check = () => {
-        let chosen = inp.value.trim(); const correct = answerOf(w).text; const acc = acceptable(w);
-        if (!acc.has(normAns(chosen))) { const alt = spokenAlts(inp).find((a) => acc.has(normAns(a))); if (alt) chosen = alt; }
-        rev.result = { chosen, correct, ok: acc.has(normAns(chosen)) }; rev.revealed = true; renderReview();
+        const chosen = inp.value.trim(); const correct = answerOf(w).text;
+        rev.result = { chosen, correct, ok: acceptable(w).has(normAns(chosen)) }; rev.revealed = true; renderReview();
       };
       $('#checkBtn').addEventListener('click', check);
       inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); check(); } });
