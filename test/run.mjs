@@ -29,6 +29,7 @@ const APP = [
   'pair-e2e',         // collocate examples use both words; one retry when one is missing
   'ar-cleanup-e2e',   // one-time removal of auto-added Arabic words
   'pos-e2e',          // part of speech + sense notes, examples match the sense, backfill
+  'family-e2e',       // word family (same-root words) on the review answer + list, backfill once, new + edited words
   'sense-e2e',        // meaning hint in the word's own language (no answer give-away), old hints rewritten once
   'tree-shot',        // "Connected words" tree in the list
   'note-shot',        // note field + one-line inputs

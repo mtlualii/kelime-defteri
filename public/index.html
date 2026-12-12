@@ -124,6 +124,10 @@ body::before {
 .count .streak { color: var(--warn); font-weight: 600; font-size: 13px; }
 .tip { display: grid; gap: 6px; margin-top: 8px; padding: 10px 12px; border-radius: 12px; background: var(--warn-soft, #fff6e0); font-size: 14px; }
 .tip b { font-size: 13px; }
+.family { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 10px; margin-top: 8px; font-size: 14px; }
+.family > b { font-size: 13px; color: var(--muted); font-weight: 600; }
+.family .fam { display: inline-flex; align-items: baseline; gap: 4px; }
+.family .fam i { color: var(--muted); font-style: normal; font-size: 13px; }
 
 main .wrap { padding-block: 16px calc(88px + env(safe-area-inset-bottom, 0px)); display: grid; gap: 16px; }
 .view[hidden] { display: none !important; }
@@ -728,6 +732,9 @@ main .wrap { padding-bottom: calc(104px + env(safe-area-inset-bottom, 0px)); }
   const LEECH = 4;
   const tipDue = (w) => (w.lapses || 0) >= LEECH && (w.tipAt || 0) < Math.floor((w.lapses || 0) / LEECH) * LEECH;
   const tipHTML = (w) => w && w.tip ? '<div class="tip"><b>💡 Memory tip</b><span>' + esc(w.tip) + '</span>' + (w.tipEx ? '<div class="exline"><span class="chip ' + (isTarget(w.lang) ? w.lang : 'xx') + '">' + esc(chipTxt(w.lang)) + '</span><span>' + esc(w.tipEx) + '</span>' + spkHTML(w.tipEx, w.lang) + '</div>' : '') + '</div>' : '';
+  // Word family: 2-3 common words from the same root, in the word's own language (e.g. entscheiden → die Entscheidung), with a short meaning.
+  const familyHTML = (w) => w && Array.isArray(w.family) && w.family.length ? '<div class="family"><b>Word family</b>' + w.family.map((f) =>
+    '<span class="fam"><span class="fterm">' + esc(f.term) + '</span>' + (POS_TR[f.pos] ? '<span class="postag">' + esc(POS_TR[f.pos]) + '</span>' : '') + (f.mean ? '<i>' + esc(f.mean) + '</i>' : '') + '</span>').join('') + '</div>' : '';
   const SPK_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4z"/><path d="M16 9a4 4 0 0 1 0 6"/><path d="M18.5 6.5a7.5 7.5 0 0 1 0 11"/></svg>';
 
   const state = {
@@ -1212,7 +1219,7 @@ main .wrap { padding-bottom: calc(104px + env(safe-area-inset-bottom, 0px)); }
     const btn = $('#saveBtn'); btn.disabled = true;
     try {
       await persistNew(doc);
-      bumpDay({ added: 1 });
+      bumpDay({ added: 1 }); backfillFamily();
       toast('Saved: ' + doc.term);
       $('#result').hidden = true; state.draft = null;
       $('#term').value = ''; $('#term').focus();
@@ -1295,7 +1302,7 @@ main .wrap { padding-bottom: calc(104px + env(safe-area-inset-bottom, 0px)); }
       try { await persistNew(buildDoc(d, vals, source)); saved++; btn.textContent = 'Saving… ' + saved; }
       catch (err) { failed++; }
     }
-    if (saved) bumpDay({ added: saved });
+    if (saved) { bumpDay({ added: saved }); backfillFamily(); }
     toast(saved + (saved === 1 ? ' word saved' : ' words saved') + (failed ? ', ' + failed + ' couldn\'t be saved' : ''));
     state.bulk = null; $('#bulk').hidden = true; $('#terms').value = ''; btn.disabled = false;
   });
@@ -1588,7 +1595,7 @@ main .wrap { padding-bottom: calc(104px + env(safe-area-inset-bottom, 0px)); }
       const exs = LANGS.filter((l) => w.example && w.example[l]).map((l) => '<div class="exline" data-lg="' + l + '"><span class="chip ' + l + '">' + l.toUpperCase() + '</span><span>' + esc(w.example[l]) + '</span>' + spkHTML(w.example[l], l) + '</div>').join('');
       const sug = r ? (r.sug || (r.ok ? 'ok' : 'miss')) : null;
       const cls = (g, base) => base + (sug && sug !== g ? ' dim' : '');
-      html += '<div class="answer">' + rows + (exs ? '<div class="exs">' + exs + '</div>' : '') + (w.note ? '<p class="hint">' + esc(w.note) + '</p>' : '') + tipHTML(w) + (rev.fallbackNote && r && r.kind === 'write' ? '<p class="hint">' + esc(rev.fallbackNote) + '</p>' : '') + '</div>' +
+      html += '<div class="answer">' + rows + (exs ? '<div class="exs">' + exs + '</div>' : '') + (w.note ? '<p class="hint">' + esc(w.note) + '</p>' : '') + familyHTML(w) + tipHTML(w) + (rev.fallbackNote && r && r.kind === 'write' ? '<p class="hint">' + esc(rev.fallbackNote) + '</p>' : '') + '</div>' +
         '<div class="grade">' +
           '<button class="' + cls('miss', 'btn bad') + '" type="button" id="missBtn">Didn\'t know<small>tomorrow</small></button>' +
           '<button class="' + cls('ok', 'btn primary') + '" type="button" id="okBtn">Knew it<small>in ' + nextInterval(w) + (nextInterval(w) === 1 ? ' day' : ' days') + '</small></button>' +
@@ -1709,6 +1716,7 @@ main .wrap { padding-bottom: calc(104px + env(safe-area-inset-bottom, 0px)); }
       '<div class="more">' +
         (exs ? '<div class="stack" style="gap:6px">' + exs + '</div>' : '') +
         (w.note ? '<p class="hint">' + esc(w.note) + '</p>' : '') +
+        familyHTML(w) +
         tipHTML(w) +
         treeHTML(w) +
         '<div class="meta">' + meta.map((m) => '<span>' + m + '</span>').join('') + '</div>' +
@@ -1745,11 +1753,14 @@ main .wrap { padding-bottom: calc(104px + env(safe-area-inset-bottom, 0px)); }
     LANGS.forEach((l) => { patch[l] = get(l); patch.example[l] = get('ex-' + l); });
     if (isTarget(w.lang)) patch.term = patch[w.lang] || w.term;
     else { patch.source = get('src') || w.term; patch.term = patch.source; }
+    const refam = norm(patch.term) !== norm(w.term);   // a changed word gets a new word family
+    if (refam) { patch.family = []; patch.familyChecked = false; }
     const btn = card.querySelector('.esave'); if (btn) btn.disabled = true;
     try {
       if (w._local || !state.db) { Object.assign(w, patch); renderAll(); }
       else await state.db.doc('words/' + id).update(patch);
       toast('Updated: ' + patch.term);
+      if (refam) backfillFamily();
     } catch (err) { toast('Couldn\'t save, try again.'); if (btn) btn.disabled = false; }
   }
 
@@ -2173,6 +2184,37 @@ main .wrap { padding-bottom: calc(104px + env(safe-area-inset-bottom, 0px)); }
     } catch (err) {}
     tipBusy = false;
   }
+  // Word family for every word (new ones after saving, older ones once on app open): `family` = [{term, pos, mean}], `familyChecked` marks it done.
+  let familyBusy = false, familyAgain = false;
+  const famMeanLang = (w) => LANGS.find((l) => l !== w.lang) || 'en';
+  function familyPrompt(batch) {
+    return [INTRO, 'Words for word families (JSON): ' + JSON.stringify(batch.map((w) => ({ id: w.id, word: w.term, lang: w.lang, pos: w.pos || null, meaningHint: w.sense || null,
+        translations: Object.fromEntries(LANGS.filter((l) => w[l]).map((l) => [l, w[l]])), meaningLang: famMeanLang(w) }))),
+      'For each word list its word family: 2 or 3 common, everyday words built from the same root, in the word\'s OWN language ("lang"), e.g. for German "entscheiden": "die Entscheidung", "entschieden"; for English "decide": "decision", "decisive". Never the word itself or a mere inflected form of it (no plurals, conjugations, comparatives), never a translation, never rare or made-up words. Write nouns as a learner would learn them (German nouns with der/die/das). Give each its part of speech and a short meaning (1-3 words) in the language "meaningLang". If the word has no common relatives, give an empty list.',
+      'Reply with ONLY one JSON array: [{"id": "...", "family": [{"term": "...", "pos": "noun" | "verb" | "adjective" | "adverb" | "other", "mean": "..."}]}], one object per word, same order.'].join('\n');
+  }
+  async function backfillFamily() {
+    if (familyBusy) { familyAgain = true; return; }
+    if (!state.sample || state.sampleOff || !getToken() || !state.db) return;
+    const todo = data.words.filter((w) => !w.familyChecked && !w._local && !data.deleted[w.id]);
+    if (!todo.length) return;
+    familyBusy = true; familyAgain = false;
+    try {
+      for (let i = 0; i < todo.length; i += BULK_MAX) {
+        const batch = todo.slice(i, i + BULK_MAX);
+        const arr = await state.sample.json(familyPrompt(batch), { modelTier: 'quick', cache: false });
+        for (const r of (Array.isArray(arr) ? arr : [])) {
+          const w = r && wordById(r.id); if (!w || w.familyChecked || !Array.isArray(r.family)) continue;
+          const self = norm(w.term), seen = new Set([self]);
+          const family = r.family.map((f) => ({ term: str(f && f.term), pos: POS_TR.hasOwnProperty(f && f.pos) ? f.pos : '', mean: str(f && f.mean) }))
+            .filter((f) => f.term && f.term.length <= 60 && !seen.has(norm(f.term)) && seen.add(norm(f.term))).slice(0, 3);
+          await state.db.doc('words/' + w.id).update({ family, familyChecked: true });
+        }
+      }
+    } catch (err) {}
+    familyBusy = false;
+    if (familyAgain) backfillFamily();
+  }
   $('#syncBtn').addEventListener('click', async () => { if (!getToken()) { showTokenCard(); return; } setSyncHint('Backing up…'); await pullFromServer(); await syncNow(); });
 
   // ---------- access token ----------
@@ -2204,7 +2246,7 @@ main .wrap { padding-bottom: calc(104px + env(safe-area-inset-bottom, 0px)); }
       $('#tokenCard').hidden = true; $('#tokenInput').value = ''; $('#tokenMsg').textContent = '';
       state.sampleOff = false; refreshTokenHint();
       toast(me.anthropic ? 'Connected' : 'Connected. Translation also needs ANTHROPIC_API_KEY.');
-      await pullFromServer(); await maybeSeed(); refreshSettings(); backfillPos();
+      await pullFromServer(); await maybeSeed(); refreshSettings(); backfillPos(); backfillFamily();
     } catch (err) {
       lsSet(TOKEN_KEY, prev); $('#tokenMsg').textContent = apiCopy(err.code).replace(/^./, (c) => c.toUpperCase()) + '.';
     } finally { btn.disabled = false; }
@@ -2349,7 +2391,7 @@ main .wrap { padding-bottom: calc(104px + env(safe-area-inset-bottom, 0px)); }
   // Updates: look for a new version on start and every time the app comes back to the foreground
   // (an installed iPhone app resumes instead of reloading). A new version applies itself right away
   // unless you're typing or in the middle of a review; then a "Reload" prompt stays until tapped.
-  const APP_VERSION = 'kd-v27';
+  const APP_VERSION = 'kd-v28';
   if ('serviceWorker' in navigator) {
     let reloading = false;
     const busy = () => { const a = document.activeElement; return rev.active || !!(a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && a.value); };
@@ -2378,7 +2420,7 @@ main .wrap { padding-bottom: calc(104px + env(safe-area-inset-bottom, 0px)); }
   (async () => {
     if (!getToken()) { $('#tokenCard').hidden = false; await maybeSeed(); refreshSettings(); return; }
     let me = null; try { me = await api('GET', '/api/me'); } catch (err) { if (err.code === 'unauthorized' || err.code === 'setup') showTokenCard(apiCopy(err.code).replace(/^./, (c) => c.toUpperCase()) + '.'); else setSyncHint(apiCopy(err.code)); }
-    await pullFromServer(); await maybeSeed(); refreshSettings(me); backfillPos();
+    await pullFromServer(); await maybeSeed(); refreshSettings(me); backfillPos(); backfillFamily();
   })();
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && getToken() && Date.now() - lastPull > 60000) pullFromServer(); });
 })();
