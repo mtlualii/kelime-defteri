@@ -1351,8 +1351,9 @@ main .wrap { padding-bottom: calc(104px + env(safe-area-inset-bottom, 0px)); }
     renderReview();
   }
   // ---- FSRS start: per-word scheduling (FSRS-5, default weights). Two buttons: "Knew it" = Good, "Didn't know" = Again.
-  // Each word keeps a stability (days until recall drops to 90%) and a difficulty (1-10). Misses raise the
-  // difficulty, so hard words come back sooner; easy words, and words still known after a long gap, spread out faster.
+  // Each word keeps a stability (days until recall drops to 90%) and a difficulty (1-10) built up by "Knew it";
+  // easy words, and words still known after a long gap, spread out faster. A miss wipes both (Ali's rule): the word
+  // is then exactly like a new one, so its gaps after the miss are the same as a freshly added word's.
   const FSRS = (() => {
     const W = [0.40255, 1.18385, 3.173, 15.69105, 7.1949, 0.5345, 1.4604, 0.0046, 1.54575, 0.1192, 1.01925, 1.9395, 0.11, 0.29605, 2.2698, 0.2315, 2.9898, 0.51655, 0.6621];
     const DECAY = -0.5, FACTOR = 19 / 81, MAX_IVL = 365;
@@ -1365,10 +1366,10 @@ main .wrap { padding-bottom: calc(104px + env(safe-area-inset-bottom, 0px)); }
     const dayDiff = (a, b) => Math.round((Date.parse(b + 'T00:00:00Z') - Date.parse(a + 'T00:00:00Z')) / 864e5);
     // memory state of a word; words from the old fixed ladder get one derived from where they were
     function stateOf(w) {
+      if (!(w.reps > 0)) return null;                                   // new, or missed last time: starts from scratch
       if (w.stab > 0 && w.diff > 0) return { s: w.stab, d: w.diff };
       if (!w.reps && !w.lapses && !w.lastReview) return null;          // new: nothing learned yet
-      let d = initD(3); for (let i = 0; i < Math.min(w.lapses || 0, 4); i++) d = nextD(d, 1);
-      return { s: (w.interval || 0) > 0 ? w.interval : W[0], d };
+      return { s: (w.interval || 0) > 0 ? w.interval : W[0], d: initD(3) };   // old misses carry no penalty either
     }
     // g: 'ok' | 'miss'. Returns { stab, diff, interval } (interval in days; a miss always comes back tomorrow)
     function schedule(w, g, today) {
@@ -1399,9 +1400,8 @@ main .wrap { padding-bottom: calc(104px + env(safe-area-inset-bottom, 0px)); }
       const f = FSRS.schedule(w, 'ok', today); const interval = f.interval; const reps = (w.reps || 0) + 1;
       patch = { reps, interval, stab: f.stab, diff: f.diff, due: addDays(today, interval), status: interval >= 30 ? 'known' : 'review', lastReview: today, lastResult: 'ok' };
     } else {
-      // didn't know: start over (whatever it reached before) and ask again tomorrow; FSRS remembers the word is harder now
-      const f = FSRS.schedule(w, 'miss', today);
-      patch = { reps: 0, interval: 0, ease: 2.5, stab: f.stab, diff: f.diff, due: addDays(today, 1), lapses: (w.lapses || 0) + 1, status: 'learning', lastReview: today, lastResult: 'miss' };
+      // didn't know: start over exactly like a new word (no stability or extra difficulty kept) and ask again tomorrow
+      patch = { reps: 0, interval: 0, ease: 2.5, stab: null, diff: null, due: addDays(today, 1), lapses: (w.lapses || 0) + 1, status: 'learning', lastReview: today, lastResult: 'miss' };
     }
     rev.writing = true;
     try {
