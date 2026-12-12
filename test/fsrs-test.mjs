@@ -39,14 +39,28 @@ assert.ok(late.stab > onTime.stab);
 // words from the old fixed ladder carry on from where they were
 const legacy = FSRS.schedule({ reps: 3, interval: 7, lapses: 0, lastReview: ago(7) }, 'ok', today);
 assert.ok(legacy.interval > 7, 'old 7-day word moves beyond 7 days: ' + legacy.interval);
+// v28 (Ali): a miss must not carry any penalty forward, so old misses no longer count as difficulty
+// (this used to assert legacyLapsed < legacy).
 const legacyLapsed = FSRS.schedule({ reps: 3, interval: 7, lapses: 3, lastReview: ago(7) }, 'ok', today);
-assert.ok(legacyLapsed.interval < legacy.interval, 'old misses count as difficulty');
+assert.deepEqual(legacyLapsed, legacy, 'old misses carry no extra difficulty');
 assert.equal(FSRS.stateOf({ reps: 0, lapses: 0 }), null, 'never reviewed = new');
 
 // a miss lowers the stability, never raises it, and is always tomorrow
 const m = FSRS.schedule({ reps: 5, interval: 40, stab: 40, diff: 4, lastReview: ago(40) }, 'miss', today);
 assert.equal(m.interval, 1); assert.ok(m.stab < 40 && m.diff > 4);
-// and the next "Knew it" after a miss starts small again, smaller for a harder word
-const after = (diff) => FSRS.schedule({ reps: 0, interval: 0, lapses: 1, stab: m.stab, diff, lastReview: ago(1) }, 'ok', today).interval;
-assert.ok(after(m.diff) <= 7 && after(9) <= after(2));
+// v28 (Ali): after "Didn't know" the word is exactly like a new one. The app stores reps 0 and no stab/diff
+// (this used to keep the higher diff and assert a harder word restarts with smaller gaps).
+const newGaps = (start) => { let w = start, d = today, g = [];
+  for (let i = 0; i < 6; i++) { const f = FSRS.schedule(w, 'ok', d); g.push(f.interval);
+    w = { reps: i + 1, lapses: start.lapses || 0, interval: f.interval, stab: f.stab, diff: f.diff, lastReview: d };
+    d = new Date(Date.parse(d) + f.interval * 864e5).toISOString().slice(0, 10); }
+  return g; };
+const fresh = newGaps({});
+const afterMiss = newGaps({ reps: 0, interval: 0, lapses: 4, stab: null, diff: null, lastReview: ago(1) });
+console.log('gaps new word:', fresh.join(', '), '| after a miss:', afterMiss.join(', '));
+assert.deepEqual(afterMiss, fresh, 'missed word gets the same gaps as a new word');
+// words missed before v28 still hold stab/diff with reps 0: they restart like new as well
+const oldMissed = newGaps({ reps: 0, interval: 0, lapses: 2, stab: 0.4, diff: 9.5, lastReview: ago(1) });
+assert.deepEqual(oldMissed, fresh, 'words missed under v26/v27 also restart like new');
+assert.equal(FSRS.stateOf({ reps: 0, lapses: 3, stab: 5, diff: 8, lastReview: ago(1) }), null, 'missed = new');
 console.log('fsrs OK');
