@@ -76,7 +76,7 @@ export function autoDoc(r, words, today, nowISO, langs, seed) {
 
 // ---------- collocations: a word that reaches the two-week step brings its strongest partner word ----------
 
-/** Review interval (days) at which a word earns its collocate: the 14-day step, i.e. its "15th day". */
+/** Review interval (days) at which a word earns its collocate: reached when it moves up to the 15-day ladder step (v30). */
 export const COLLOC_AT = 14;
 
 /**

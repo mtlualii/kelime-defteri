@@ -709,8 +709,8 @@ main .wrap { padding-bottom: calc(104px + env(safe-area-inset-bottom, 0px)); }
   // small part-of-speech label shown right next to a word (verb, noun, adjective…)
   const posTag = (w) => (posOf(w) ? '<span class="postag">' + esc(posOf(w)) + '</span>' : '') + (w && w.sense ? '<span class="sense">' + esc(w.sense) + '</span>' : '');
   const TTS_LANG = { en: 'en-US', de: 'de-DE', tr: 'tr-TR', ar: 'ar-SA', fa: 'fa-IR', fr: 'fr-FR', es: 'es-ES', it: 'it-IT', ru: 'ru-RU', nl: 'nl-NL', pt: 'pt-BR', zh: 'zh-CN', hi: 'hi-IN', bn: 'bn-IN', id: 'id-ID' };
-  // Review gaps come from FSRS (see grade); this ladder only buckets words into stages in the list
-  const LADDER = [1, 3, 7, 14, 30, 60, 120];
+  // Review gaps (Ali's fixed ladder, v30): each "Knew it" moves the word one step up; it also buckets the list stages
+  const LADDER = [1, 3, 7, 15, 30, 60, 120, 365];
   const BULK_MAX = 20;
   // A word missed this many times is a "tricky word": it gets a memory tip (and a fresh one every LEECH more misses).
   const LEECH = 4;
@@ -1240,7 +1240,7 @@ main .wrap { padding-bottom: calc(104px + env(safe-area-inset-bottom, 0px)); }
   function reviewDay(w) {
     if (!w.reps && !w.lapses && !w.lastReview) return { text: 'First review', title: 'New word, first time asked' };
     if (!w.interval) return { text: 'Day 1 review · restarted', title: 'You missed it last time, so it started over' };
-    return { text: 'Day ' + w.interval + ' review', title: 'The next gap adapts to how well you know this word' };
+    return { text: 'Day ' + w.interval + ' review', title: 'Steps: ' + LADDER.join(', ') + ' days' };
   }
   const reviewDayTag = (w) => { const d = reviewDay(w); return '<span class="daytag"' + (d.title ? ' title="' + esc(d.title) + '"' : '') + '>' + esc(d.text) + '</span>'; };
   function frontOf(w) {
@@ -1345,46 +1345,15 @@ main .wrap { padding-bottom: calc(104px + env(safe-area-inset-bottom, 0px)); }
     rev.active = true; rev.queue = list; rev.idx = 0; rev.revealed = false; rev.result = null; rev.done = 0; rev.missed = 0; rev.total = list.length; rev.fallbackNote = '';
     renderReview();
   }
-  // ---- FSRS start: per-word scheduling (FSRS-5, default weights). Two buttons: "Knew it" = Good, "Didn't know" = Again.
-  // Each word keeps a stability (days until recall drops to 90%) and a difficulty (1-10) built up by "Knew it";
-  // easy words, and words still known after a long gap, spread out faster. A miss wipes both (Ali's rule): the word
-  // is then exactly like a new one, so its gaps after the miss are the same as a freshly added word's.
-  const FSRS = (() => {
-    const W = [0.40255, 1.18385, 3.173, 15.69105, 7.1949, 0.5345, 1.4604, 0.0046, 1.54575, 0.1192, 1.01925, 1.9395, 0.11, 0.29605, 2.2698, 0.2315, 2.9898, 0.51655, 0.6621];
-    const DECAY = -0.5, FACTOR = 19 / 81, MAX_IVL = 365;
-    const clampD = (d) => Math.min(10, Math.max(1, d));
-    const initD = (g) => clampD(W[4] - Math.exp(W[5] * (g - 1)) + 1);
-    const nextD = (d, g) => { const d1 = d - W[6] * (g - 3) * (10 - d) / 9; return clampD(W[7] * initD(4) + (1 - W[7]) * d1); };
-    const recall = (t, s) => Math.pow(1 + FACTOR * t / s, DECAY);
-    const sRecall = (d, s, r) => s * (1 + Math.exp(W[8]) * (11 - d) * Math.pow(s, -W[9]) * (Math.exp(W[10] * (1 - r)) - 1));
-    const sForget = (d, s, r) => Math.min(s, W[11] * Math.pow(d, -W[12]) * (Math.pow(s + 1, W[13]) - 1) * Math.exp(W[14] * (1 - r)));
-    const dayDiff = (a, b) => Math.round((Date.parse(b + 'T00:00:00Z') - Date.parse(a + 'T00:00:00Z')) / 864e5);
-    // memory state of a word; words from the old fixed ladder get one derived from where they were
-    function stateOf(w) {
-      if (!(w.reps > 0)) return null;                                   // new, or missed last time: starts from scratch
-      if (w.stab > 0 && w.diff > 0) return { s: w.stab, d: w.diff };
-      if (!w.reps && !w.lapses && !w.lastReview) return null;          // new: nothing learned yet
-      return { s: (w.interval || 0) > 0 ? w.interval : W[0], d: initD(3) };   // old misses carry no penalty either
-    }
-    // g: 'ok' | 'miss'. Returns { stab, diff, interval } (interval in days; a miss always comes back tomorrow)
-    function schedule(w, g, today) {
-      const G = g === 'ok' ? 3 : 1; const st = stateOf(w);
-      let s, d;
-      if (!st) { s = W[G - 1]; d = initD(G); }
-      else {
-        const t = Math.max(0, w.lastReview ? dayDiff(w.lastReview, today) : (w.interval || 0));
-        const r = recall(t, st.s);
-        d = nextD(st.d, G);
-        s = G === 1 ? sForget(st.d, st.s, r) : sRecall(st.d, st.s, r);
-      }
-      s = Math.max(0.1, s);
-      const interval = G === 1 ? 1 : Math.min(MAX_IVL, Math.max(1, Math.round(s)));
-      return { stab: +s.toFixed(3), diff: +d.toFixed(3), interval };
-    }
-    return { schedule, stateOf, recall };
-  })();
-  // ---- FSRS end
-  const nextInterval = (w) => FSRS.schedule(w, 'ok', todayISO()).interval;   // shown on the "Knew it" button
+  // ---- LADDER start: gap (days) after "Knew it". New word: 1 day, then 3, 7, 15, 30, 60, 120, 365 (and 365 after that).
+  // "Didn't know" sends the word back to the start: it comes back tomorrow (that is its 1-day step), then 3, 7, ...
+  // Words from the FSRS versions (v26-v29) with gaps between steps move on to the next step above their gap.
+  function nextGap(w) {
+    if (!(w.interval > 0)) return w.lastReview ? LADDER[1] : LADDER[0];
+    return LADDER.find((d) => d > w.interval) || LADDER[LADDER.length - 1];
+  }
+  // ---- LADDER end
+  const nextInterval = (w) => nextGap(w);   // shown on the "Knew it" button
 
   async function grade(id, g) {   // g: 'ok' | 'miss'
     if (rev.writing) return;
@@ -1392,11 +1361,11 @@ main .wrap { padding-bottom: calc(104px + env(safe-area-inset-bottom, 0px)); }
     const today = todayISO();
     let patch;
     if (g === 'ok') {
-      const f = FSRS.schedule(w, 'ok', today); const interval = f.interval; const reps = (w.reps || 0) + 1;
-      patch = { reps, interval, stab: f.stab, diff: f.diff, due: addDays(today, interval), status: interval >= 30 ? 'known' : 'review', lastReview: today, lastResult: 'ok' };
+      const interval = nextGap(w); const reps = (w.reps || 0) + 1;
+      patch = { reps, interval, due: addDays(today, interval), status: interval >= 30 ? 'known' : 'review', lastReview: today, lastResult: 'ok' };
     } else {
-      // didn't know: start over exactly like a new word (no stability or extra difficulty kept) and ask again tomorrow
-      patch = { reps: 0, interval: 0, ease: 2.5, stab: null, diff: null, due: addDays(today, 1), lapses: (w.lapses || 0) + 1, status: 'learning', lastReview: today, lastResult: 'miss' };
+      // didn't know: back to the start of the ladder, ask again tomorrow
+      patch = { reps: 0, interval: 0, ease: 2.5, due: addDays(today, 1), lapses: (w.lapses || 0) + 1, status: 'learning', lastReview: today, lastResult: 'miss' };
     }
     rev.writing = true;
     try {
@@ -2269,7 +2238,7 @@ main .wrap { padding-bottom: calc(104px + env(safe-area-inset-bottom, 0px)); }
   // Updates: look for a new version on start and every time the app comes back to the foreground
   // (an installed iPhone app resumes instead of reloading). A new version applies itself right away
   // unless you're typing or in the middle of a review; then a "Reload" prompt stays until tapped.
-  const APP_VERSION = 'kd-v30';
+  const APP_VERSION = 'kd-v31';
   if ('serviceWorker' in navigator) {
     let reloading = false;
     const busy = () => { const a = document.activeElement; return rev.active || !!(a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && a.value); };
