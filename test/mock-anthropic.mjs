@@ -14,6 +14,13 @@ function answerFor(prompt) {
   return Array.isArray(out) ? out.map(fill) : (/Reply with ONLY one JSON object \{/.test(prompt) ? out : fill(out));
 }
 function answerFor0(prompt) {
+  if (/Words for word families \(JSON\): /.test(prompt)) {
+    // word family: known roots get relatives (the word itself and a duplicate are dropped by the app), others none
+    const fam = { entscheiden: [{ term: 'die Entscheidung', pos: 'noun', mean: 'decision' }, { term: 'entschieden', pos: 'adjective', mean: 'determined' }, { term: 'entscheiden', pos: 'verb', mean: 'decide' }, { term: 'Die Entscheidung', pos: 'noun', mean: 'dup' }],
+      decide: [{ term: 'decision', pos: 'noun', mean: 'die Entscheidung' }, { term: 'decisive', pos: 'adjective', mean: 'entscheidend' }] };
+    const arr = JSON.parse(prompt.match(/Words for word families \(JSON\): (\[.*\])/)[1]);
+    return arr.map((w) => ({ id: w.id, family: fam[w.word] || [] }));
+  }
   if (/Words the learner keeps forgetting \(JSON\): /.test(prompt)) {
     const arr = JSON.parse(prompt.match(/Words the learner keeps forgetting \(JSON\): (\[.*\])/)[1]);
     return arr.map((w) => ({ id: w.id, tip: 'Think of a ' + w.word + ' tip.' + (w.oldTip ? ' (new angle)' : ''), example: 'Fresh ' + w.word + ' sentence.' }));
@@ -77,7 +84,7 @@ http.createServer((req, res) => {
     if (key !== 'sk-ant-test') { console.log('bad key header:', JSON.stringify(req.headers)); res.statusCode = 401; res.setHeader('content-type', 'application/json'); res.end(JSON.stringify({ type: 'error', error: { type: 'authentication_error', message: 'invalid x-api-key' } })); return; }
     let j = {}; try { j = JSON.parse(body); } catch (e) { /* ignore */ }
     const prompt = (((j.messages || [])[0] || {}).content) || '';
-    seen.push({ model: j.model, betas: req.headers['anthropic-beta'], fallbacks: j.fallbacks, effort: j.output_config && j.output_config.effort, len: String(prompt).length, colloc: /strongest collocate/.test(String(prompt)), senseOwn: /"sense"/.test(String(prompt)) ? /written in the word's OWN language/.test(String(prompt)) : undefined, pairRetry: /Your last answer missed the learner's word/.test(String(prompt)) });
+    seen.push({ model: j.model, betas: req.headers['anthropic-beta'], fallbacks: j.fallbacks, effort: j.output_config && j.output_config.effort, len: String(prompt).length, colloc: /strongest collocate/.test(String(prompt)), family: /Words for word families/.test(String(prompt)) ? JSON.parse(String(prompt).match(/Words for word families \(JSON\): (\[.*\])/)[1]).map((w) => w.word + '>' + w.meaningLang) : undefined, senseOwn: /"sense"/.test(String(prompt)) ? /written in the word's OWN language/.test(String(prompt)) : undefined, pairRetry: /Your last answer missed the learner's word/.test(String(prompt)) });
     const text = '```json\n' + JSON.stringify(answerFor(String(prompt))) + '\n```';   // fences on purpose: parser must cope
     res.setHeader('content-type', 'application/json');
     res.end(JSON.stringify({ id: 'msg_mock', type: 'message', role: 'assistant', model: j.model, stop_reason: 'end_turn', stop_sequence: null, content: [{ type: 'text', text }], usage: { input_tokens: 100, output_tokens: 50 } }));
