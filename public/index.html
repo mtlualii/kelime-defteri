@@ -377,7 +377,7 @@ textarea.fit.one { line-height: 1.35; }
 .fold[open] > summary::after { transform: rotate(90deg); }
 .fold .section-title { margin: 0; }
 
-#remindAt { width: auto; flex: 0 0 auto; color: var(--fg); background: var(--card-2); border: 1px solid var(--line); border-radius: 12px; font-family: var(--font-display); font-size: 18px; font-weight: 600; padding: 8px 12px; }
+#remindAt, #eveningAt { width: auto; flex: 0 0 auto; color: var(--fg); background: var(--card-2); border: 1px solid var(--line); border-radius: 12px; font-family: var(--font-display); font-size: 18px; font-weight: 600; padding: 8px 12px; }
 
 /* speakers next to example sentences */
 .word .exline, .rcard .exline { grid-template-columns: 26px 1fr auto; }
@@ -641,6 +641,11 @@ main .wrap { padding-bottom: calc(104px + env(safe-area-inset-bottom, 0px)); }
             <div class="grow"><b>Reminder time</b></div>
             <input type="time" id="remindAt" value="08:35" step="300" aria-label="Reminder time">
           </div>
+          <div class="srow">
+            <div class="grow"><b>Evening review</b><p class="hint" id="eveHint">Before bed, a short look at today's words: the ones you added, missed or haven't reviewed yet.</p></div>
+            <label class="row" style="gap:6px;align-items:center"><input type="checkbox" id="eveOn" checked> On</label>
+            <input type="time" id="eveningAt" value="21:30" step="300" aria-label="Evening review time">
+          </div>
           <div class="notice" id="iosNotice" hidden><span>For notifications on iPhone: in Safari tap Share → Add to Home Screen, open the app from the home screen, enter your password and tap "Turn on notifications".</span></div>
           <div class="stack" style="gap:8px">
             <div><b>Translation languages</b><p class="hint">Translations and example sentences come in the languages you pick. A language you turn off is hidden and not asked in reviews; its saved translations are kept.</p></div>
@@ -894,6 +899,7 @@ main .wrap { padding-bottom: calc(104px + env(safe-area-inset-bottom, 0px)); }
   // ---------- routing ----------
   let lastView = 'ekle';
   function route() {
+    if (location.hash === '#aksam') { history.replaceState(null, '', '#tekrar'); route(); setTimeout(startEvening, 0); return; }
     const v = location.hash === '#liste' ? 'liste' : location.hash === '#tekrar' ? 'tekrar' : location.hash === '#ayarlar' ? 'ayarlar' : 'ekle';
     if (v !== 'ayarlar') lastView = v;
     $('#view-ayarlar').hidden = v !== 'ayarlar';
@@ -1347,8 +1353,21 @@ main .wrap { padding-bottom: calc(104px + env(safe-area-inset-bottom, 0px)); }
     return shuffle([ans.text].concat(pool.slice(0, 3)));
   }
 
-  function startReview(ids) {
-    const list = rev.limit ? ids.slice(0, rev.limit) : ids.slice();
+  // Evening review: today's words (added today, missed today, or due and not reviewed yet). A word that isn't due
+  // is practice only: your answer doesn't move it on the ladder. A due word is graded as usual.
+  function eveningList() {
+    const today = todayISO();
+    return allWords().filter((w) => (w.createdAt && localISO(new Date(w.createdAt)) === today) || (w.lastReview === today && w.lastResult === 'miss') || (isDue(w) && w.lastReview !== today));
+  }
+  function startEvening() {
+    const list = eveningList();
+    if (!list.length) { rev.active = false; renderReview(); toast('Nothing from today to look at. Good night!'); return; }
+    rev.evening = true; rev.practice = new Set(list.filter((w) => !isDue(w)).map((w) => w.id));
+    startReview(list.map((w) => w.id), true);
+  }
+  function startReview(ids, evening) {
+    if (!evening) { rev.evening = false; rev.practice = new Set(); }
+    const list = rev.limit && !evening ? ids.slice(0, rev.limit) : ids.slice();
     rev.active = true; rev.queue = list; rev.idx = 0; rev.revealed = false; rev.result = null; rev.done = 0; rev.missed = 0; rev.total = list.length; rev.fallbackNote = '';
     renderReview();
   }
@@ -1365,6 +1384,7 @@ main .wrap { padding-bottom: calc(104px + env(safe-area-inset-bottom, 0px)); }
   async function grade(id, g) {   // g: 'ok' | 'miss'
     if (rev.writing) return;
     const w = wordById(id); if (!w) { advance(true); return; }
+    if (rev.practice && rev.practice.has(id)) { advance(g !== 'miss'); return; }   // evening practice: schedule unchanged
     const today = todayISO();
     let patch;
     if (g === 'ok') {
@@ -1398,6 +1418,7 @@ main .wrap { padding-bottom: calc(104px + env(safe-area-inset-bottom, 0px)); }
     return '<div class="modes ' + cls + '" id="' + id + '">' + options.map(([v, label]) => '<button type="button" data-v="' + v + '" aria-pressed="' + (String(current) === String(v)) + '">' + label + '</button>').join('') + '</div>';
   }
 
+  const eveBtnHTML = () => { const n = eveningList().filter((w) => !isDue(w)).length; return n && new Date().getHours() >= 17 ? '<button class="btn block" type="button" id="eveBtn">Evening review: today\'s ' + plural(n, 'word', 'words') + '</button>' : ''; };
   function renderReview() {
     const el = $('#rev'); if (!el) return;
     const words = allWords();
@@ -1421,11 +1442,11 @@ main .wrap { padding-bottom: calc(104px + env(safe-area-inset-bottom, 0px)); }
       } else if (due.length) {
         main = '<div class="card stack"><div><h2 class="title">' + due.length + (due.length === 1 ? ' word' : ' words') + ' today</h2>' +
           '<p class="hint">A word you miss comes back in the same round. Words you know come back less and less often: after 1, 3, 7, 14, 30 days.</p></div>' + todayLine +
-          '<button class="btn primary block" type="button" id="startBtn">Start' + (rev.limit && due.length > rev.limit ? ' (' + rev.limit + ' words)' : '') + '</button>' + settings + '</div>';
+          '<button class="btn primary block" type="button" id="startBtn">Start' + (rev.limit && due.length > rev.limit ? ' (' + rev.limit + ' words)' : '') + '</button>' + eveBtnHTML() + settings + '</div>';
       } else {
         main = '<div class="card stack"><div><h2 class="title">All done for today</h2>' +
           '<p class="hint">' + (tomorrow ? tomorrow + (tomorrow === 1 ? ' word is' : ' words are') + ' waiting for you tomorrow.' : 'No words are due soon.') + '</p></div>' + todayLine +
-          '<button class="btn block" type="button" id="aheadBtn">Study ahead: the next 10 words</button>' + settings + '</div>';
+          eveBtnHTML() + '<button class="btn block" type="button" id="aheadBtn">Study ahead: the next 10 words</button>' + settings + '</div>';
       }
       el.innerHTML = stats + main;
       const seg = (id, fn) => { const s = $('#' + id); if (s) s.addEventListener('click', (e) => { const b = e.target.closest('button[data-v]'); if (!b) return; fn(b.dataset.v); saveSettings(); renderReview(); const d = $('#rev details'); if (d) d.open = true; }); };
@@ -1434,6 +1455,7 @@ main .wrap { padding-bottom: calc(104px + env(safe-area-inset-bottom, 0px)); }
       seg('limitSeg', (v) => { rev.limit = Number(v); });
       const byDue = (a, b) => (a.due || '') < (b.due || '') ? -1 : (a.due || '') > (b.due || '') ? 1 : (a.createdAt || '') < (b.createdAt || '') ? -1 : 1;
       const sb = $('#startBtn'); if (sb) sb.addEventListener('click', () => startReview(due.slice().sort(byDue).map((w) => w.id)));
+      const eb = $('#eveBtn'); if (eb) eb.addEventListener('click', startEvening);
       const ab = $('#aheadBtn'); if (ab) ab.addEventListener('click', () => startReview(words.slice().sort(byDue).slice(0, 10).map((w) => w.id)));
       return;
     }
@@ -1459,7 +1481,7 @@ main .wrap { padding-bottom: calc(104px + env(safe-area-inset-bottom, 0px)); }
     let choices = null;
     if (quiz === 'choice') { choices = rev.result ? rev.result.choices : choicesFor(w); if (!choices) quiz = 'card'; }
 
-    let html = '<div class="rtop"><span>' + (rev.done + 1) + ' / ' + rev.total + (rev.missed ? ' · ' + rev.missed + ' missed' : '') + '</span><button class="btn small ghost" type="button" id="quitBtn">End</button></div>' +
+    let html = (rev.evening ? '<p class="hint" style="text-align:center">🌙 Evening review · words not due today keep their schedule</p>' : '') + '<div class="rtop"><span>' + (rev.done + 1) + ' / ' + rev.total + (rev.missed ? ' · ' + rev.missed + ' missed' : '') + '</span><button class="btn small ghost" type="button" id="quitBtn">End</button></div>' +
       '<div class="bar"><i style="width:' + progress + '%"></i></div>' +
       '<div class="card rcard">' +
         '<div class="front"><span class="' + chipCls(f.lang) + '">' + esc(chipTxt(f.lang)) + '</span><div class="line"><p class="big">' + esc(f.text) + '</p>' + spkHTML(f.text, f.lang) + '</div>' + '<div class="posline">' + reviewDayTag(w) + posTag(w) + '</div>' +
@@ -2258,6 +2280,15 @@ main .wrap { padding-bottom: calc(104px + env(safe-area-inset-bottom, 0px)); }
     try { const r = await api('POST', '/api/settings', { remindAt: v }); remindAt = r.settings.remindAt; e.target.value = remindAt; toast('Reminder time: ' + remindAt); refreshSettings({ settings: r.settings }); }
     catch (err) { toast('Couldn\'t save the time: ' + apiCopy(err.code)); e.target.value = remindAt; }
   });
+  let eveningAt = '21:30', eveningOn = true;
+  function eveText() { return eveningOn ? 'Every day at ' + eveningAt + ', a short look at today\'s words before bed: added, missed or not reviewed yet.' : 'Off.'; }
+  async function saveEvening(patch, undo) {
+    if (!getToken()) { showTokenCard(); undo(); return; }
+    try { const r = await api('POST', '/api/settings', patch); eveningAt = r.settings.eveningAt; eveningOn = r.settings.evening !== false; $('#eveningAt').value = eveningAt; $('#eveOn').checked = eveningOn; $('#eveHint').textContent = eveText(); toast(eveningOn ? 'Evening review: ' + eveningAt : 'Evening review off'); }
+    catch (err) { toast('Couldn\'t save: ' + apiCopy(err.code)); undo(); }
+  }
+  $('#eveningAt').addEventListener('change', (e) => { const v = e.target.value; if (!/^\d{2}:\d{2}$/.test(v)) return; saveEvening({ eveningAt: v }, () => { e.target.value = eveningAt; }); });
+  $('#eveOn').addEventListener('change', (e) => { saveEvening({ evening: e.target.checked }, () => { e.target.checked = eveningOn; }); });
   async function refreshSettings(me) {
     refreshTokenHint();
     const ps = await pushState();
@@ -2273,6 +2304,7 @@ main .wrap { padding-bottom: calc(104px + env(safe-area-inset-bottom, 0px)); }
       else if (me.settings.langs.join() !== LANGS.join()) api('POST', '/api/settings', { langs: LANGS }).catch(() => {});
     }
     if (me && me.settings) { if (me.settings.remindAt) { remindAt = me.settings.remindAt; $('#remindAt').value = remindAt; if (ps !== 'unsupported' && ps !== 'denied') hint.textContent = (ps === 'on' ? 'On. ' : '') + 'Every day at ' + remindAt + ' it reminds you of the words due for review.'; } }
+    if (me && me.settings && me.settings.eveningAt) { eveningAt = me.settings.eveningAt; eveningOn = me.settings.evening !== false; $('#eveningAt').value = eveningAt; $('#eveOn').checked = eveningOn; $('#eveHint').textContent = eveText(); }
     if (me && me.lastRemind && me.lastRemind.at) $('#lastRemind').textContent = 'Last sent: ' + fmtTime(me.lastRemind.at) + ' · ' + me.lastRemind.sent + ' notification' + (me.lastRemind.sent === 1 ? '' : 's');
   }
 
@@ -2280,7 +2312,7 @@ main .wrap { padding-bottom: calc(104px + env(safe-area-inset-bottom, 0px)); }
   // Updates: look for a new version on start and every time the app comes back to the foreground
   // (an installed iPhone app resumes instead of reloading). A new version applies itself right away
   // unless you're typing or in the middle of a review; then a "Reload" prompt stays until tapped.
-  const APP_VERSION = 'kd-v32';
+  const APP_VERSION = 'kd-v33';
   if ('serviceWorker' in navigator) {
     let reloading = false;
     const busy = () => { const a = document.activeElement; return rev.active || !!(a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && a.value); };
