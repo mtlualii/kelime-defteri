@@ -17,7 +17,10 @@ function answerFor0(prompt) {
   if (/Words for word families \(JSON\): /.test(prompt)) {
     // word family: known roots get relatives (the word itself and a duplicate are dropped by the app), others none
     const fam = { entscheiden: [{ term: 'die Entscheidung', pos: 'noun', mean: 'decision' }, { term: 'entschieden', pos: 'adjective', mean: 'determined' }, { term: 'entscheiden', pos: 'verb', mean: 'decide' }, { term: 'Die Entscheidung', pos: 'noun', mean: 'dup' }],
-      decide: [{ term: 'decision', pos: 'noun', mean: 'die Entscheidung' }, { term: 'decisive', pos: 'adjective', mean: 'entscheidend' }] };
+      decide: [{ term: 'decision', pos: 'noun', mean: 'die Entscheidung' }, { term: 'decisive', pos: 'adjective', mean: 'entscheidend' }],
+      // Ali's bad case: an idiom that contains the word, an inflected form and an unrelated word must be dropped
+      'düşmek': [{ term: 'peşine düşmek', pos: 'other', mean: 'chase' }, { term: 'düşüş', pos: 'noun', mean: 'fall' }, { term: 'düşmekte', pos: 'verb', mean: 'falling' }, { term: 'düşürmek', pos: 'verb', mean: 'to drop' }, { term: 'yağmur', pos: 'noun', mean: 'rain' }],
+      laufen: [{ term: 'der Läufer', pos: 'noun', mean: 'runner' }] };
     const arr = JSON.parse(prompt.match(/Words for word families \(JSON\): (\[.*\])/)[1]);
     return arr.map((w) => ({ id: w.id, family: fam[w.word] || [] }));
   }
