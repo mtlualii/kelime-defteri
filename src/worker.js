@@ -10,7 +10,7 @@
 import { DurableObject } from 'cloudflare:workers';
 import Anthropic from '@anthropic-ai/sdk';
 import { buildPushPayload } from '@block65/webcrypto-web-push';
-import { todayIn, timeIn, remindDue, validTime, dueWords, reminderText } from './remind.js';
+import { todayIn, timeIn, remindDue, validTime, dueWords, reminderText, eveningWords, eveningText, EVENING_AT } from './remind.js';
 import { parseJSON } from './util.js';
 import { mergeData, collocCandidates, collocPrompt, collocDoc, pairMissing, arabicAutoWords, ALL_LANGS, DEFAULT_LANGS } from './autoword.js';
 
@@ -51,13 +51,15 @@ export class Store extends DurableObject {
   async wipe() { await this.ctx.storage.put('data', { words: [], days: {}, deleted: {}, syncedAt: new Date().toISOString() }); await this.ctx.storage.delete('collocDone'); }
 
   async getSettings() {
-    const s = Object.assign({ remindAt: '08:35', langs: DEFAULT_LANGS }, (await this.ctx.storage.get('settings')) || {});
+    const s = Object.assign({ remindAt: '08:35', evening: true, eveningAt: EVENING_AT, langs: DEFAULT_LANGS }, (await this.ctx.storage.get('settings')) || {});
     delete s.autoWord;   // the word of the day was removed (Ali, 2026-12-12); drop its old switch
     return s;
   }
   async setSettings(patch) {
     const cur = await this.getSettings();
     if (validTime(patch.remindAt)) cur.remindAt = patch.remindAt;
+    if (validTime(patch.eveningAt)) cur.eveningAt = patch.eveningAt;
+    if (typeof patch.evening === 'boolean') cur.evening = patch.evening;
     if (Array.isArray(patch.langs)) { const v = ALL_LANGS.filter((l) => patch.langs.includes(l)); if (v.length) cur.langs = v; }
     await this.ctx.storage.put('settings', cur);
     return cur;
@@ -156,7 +158,7 @@ export class Store extends DurableObject {
 
   async addSub(sub, meta) {
     const subs = await this.listSubs();
-    subs[sub.endpoint] = { lastDay: subs[sub.endpoint] && subs[sub.endpoint].lastDay, sub, tz: meta.tz || 'Europe/Istanbul', origin: meta.origin || '', ua: (meta.ua || '').slice(0, 200), createdAt: new Date().toISOString() };
+    subs[sub.endpoint] = { lastDay: subs[sub.endpoint] && subs[sub.endpoint].lastDay, lastEve: subs[sub.endpoint] && subs[sub.endpoint].lastEve, sub, tz: meta.tz || 'Europe/Istanbul', origin: meta.origin || '', ua: (meta.ua || '').slice(0, 200), createdAt: new Date().toISOString() };
     await this.ctx.storage.put('subs', subs);
     return Object.keys(subs).length;
   }
@@ -210,13 +212,54 @@ export class Store extends DurableObject {
       }
       if (remindDue(timeIn(tz, new Date(now)), settings.remindAt, entry.lastDay, todayIn(tz, new Date(now)))) due.push(endpoint);
     }
+    // evening review: same once-a-day logic with its own time and record (lastEve)
+    const eve = [];
+    if (settings.evening) {
+      for (const [endpoint, entry] of Object.entries(subs)) {
+        const tz = entry.tz || 'Europe/Istanbul';
+        if (reset) entry.lastEve = null;
+        if (entry.lastEve === undefined) {
+          migrated = true;
+          if (timeIn(tz, new Date(now)) >= settings.eveningAt) { entry.lastEve = todayIn(tz, new Date(now)); continue; }
+          entry.lastEve = null;
+        }
+        if (remindDue(timeIn(tz, new Date(now)), settings.eveningAt, entry.lastEve, todayIn(tz, new Date(now)))) eve.push(endpoint);
+      }
+    }
     if (migrated) await this.ctx.storage.put('subs', subs);
-    if (!due.length) return { ran: false, remindAt: settings.remindAt };
-    const out = await this.remind({ auto: true, now, only: new Set(due) });
+    if (!due.length && !eve.length) return { ran: false, ranEvening: false, remindAt: settings.remindAt };
+    const out = due.length ? await this.remind({ auto: true, now, only: new Set(due) }) : { sent: 0, results: [] };
+    if (eve.length) out.evening = await this.remindEvening({ now, only: new Set(eve) });
     const after = await this.listSubs();   // mark today's run done for each phone (removed ones are gone)
     for (const endpoint of due) if (after[endpoint]) after[endpoint].lastDay = todayIn(after[endpoint].tz, new Date(now));
+    for (const endpoint of eve) if (after[endpoint]) after[endpoint].lastEve = todayIn(after[endpoint].tz, new Date(now));
     await this.ctx.storage.put('subs', after);
-    return Object.assign({ ran: true, remindAt: settings.remindAt }, out);
+    return Object.assign({ ran: due.length > 0, ranEvening: eve.length > 0, remindAt: settings.remindAt }, out);
+  }
+
+  async remindEvening({ dry = false, now = Date.now(), only = null } = {}) {
+    const data = await this.getData();
+    const subs = await this.listSubs();
+    const words = data ? data.words : [];
+    const out = { at: new Date(now).toISOString(), sent: 0, skipped: 0, removed: 0, results: [] };
+    for (const [endpoint, entry] of Object.entries(subs)) {
+      if (only && !only.has(endpoint)) continue;
+      const today = todayIn(entry.tz, new Date(now));
+      const list = eveningWords(words, today, entry.tz);
+      const short = endpoint.replace(/^https?:\/\//, '').slice(0, 48);
+      if (!list.length) { out.skipped++; out.results.push({ endpoint: short, today, words: 0, status: 'nothing_today' }); continue; }
+      const message = { title: 'Word Notebook', body: eveningText(list), url: '/#aksam', tag: 'kd-eve-' + today, badge: dueWords(words, today).length };
+      if (dry) { out.results.push({ endpoint: short, today, words: list.length, status: 'dry', body: message.body }); continue; }
+      try {
+        const status = await this.sendTo(entry, message);
+        out.results.push({ endpoint: short, today, words: list.length, status, body: message.body });
+        if (status === 404 || status === 410) { await this.removeSub(endpoint); out.removed++; }
+        else if (status >= 200 && status < 300) out.sent++;
+      } catch (e) {
+        out.results.push({ endpoint: short, today, words: list.length, status: 'error', body: message.body, error: String((e && e.message) || e) });
+      }
+    }
+    return out;
   }
 
   async remind({ dry = false, force = false, auto = false, now = Date.now(), only = null } = {}) {
@@ -371,6 +414,7 @@ async function api(req, env, url) {
     if (!body || typeof body.endpoint !== 'string') return fail(400, 'bad_request', 'endpoint gerekli');
     return json({ ok: true, subs: await s.removeSub(body.endpoint) });
   }
+  if (path === '/api/evening' && method === 'GET') return json(await s.remindEvening({ dry: true, now: url.searchParams.get('at') ? Date.parse(url.searchParams.get('at')) : Date.now() }));
   if (path === '/api/remind' && method === 'GET') return json(await s.remind({ dry: true, force: url.searchParams.get('force') === '1' }));
   if (path === '/api/remind' && method === 'POST') return json(await s.remind({ force: url.searchParams.get('force') === '1' }));
   if (path === '/api/test-push' && method === 'POST') return json(await s.remind({ force: true }));
