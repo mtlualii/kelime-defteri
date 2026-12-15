@@ -27,6 +27,30 @@ export function remindDue(nowHM, remindAt, lastDay, today) {
   return lastDay !== today && nowHM >= (remindAt || '08:35');
 }
 
+/**
+ * Evening review (Ali, 2026-12-13): before bed, the words from today, i.e. added today, missed today, or
+ * due and not reviewed yet. Sleep right after studying helps them stick; the morning review follows.
+ */
+export const EVENING_AT = '21:30';
+export function eveningWords(words, today, tz) {
+  return (Array.isArray(words) ? words : []).filter((w) => {
+    if (!w || typeof w !== 'object') return false;
+    let added = false;
+    try { added = !!w.createdAt && todayIn(tz, new Date(w.createdAt)) === today; } catch (e) {}
+    const missed = w.lastReview === today && w.lastResult === 'miss';
+    const open = (!w.due || String(w.due) <= today) && w.lastReview !== today;
+    return added || missed || open;
+  });
+}
+
+/** One-line English evening text naming up to three words. */
+export function eveningText(list) {
+  const n = list.length;
+  const names = list.slice().sort(byUrgency).map((w) => String(w.term || w.typed || '').trim()).filter(Boolean).slice(0, 3);
+  const all = names.join(', ') + (n > names.length ? '…' : '');
+  return `Good evening! 2 minutes before bed: ${n === 1 ? '1 word' : n + ' words'} from today: ${all}`;
+}
+
 export const validTime = (t) => typeof t === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(t);
 
 /** Words whose review date has arrived (a word without `due` counts as due). */
