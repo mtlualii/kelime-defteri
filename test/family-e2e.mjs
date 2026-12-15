@@ -1,5 +1,6 @@
 // Word family: 2-3 same-root words in the word's own language, shown on the review answer and in the list.
 // Old words get it once on app open, new words right after saving, an edited word again; never twice.
+// v2 (Ali: "düşmek → peşine düşmek" is nonsense): single derived words only, phrases get none, v1 families are made again.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { chromium } from './pw.mjs';
@@ -17,7 +18,9 @@ await api('POST', '/api/sync', { words: [
   w('f1', 'entscheiden', 'de', { en: 'to decide', tr: 'karar vermek', due: today }),
   w('f2', 'decide', 'en', { de: 'entscheiden', tr: 'karar vermek' }),
   w('f3', 'der Tisch', 'de', { pos: 'noun', en: 'table', tr: 'masa' }),
-  w('f4', 'laufen', 'de', { en: 'to run', tr: 'koşmak', family: [{ term: 'der Lauf', pos: 'noun', mean: 'run' }], familyChecked: true }),
+  w('f4', 'laufen', 'de', { en: 'to run', tr: 'koşmak', family: [{ term: 'der Lauf', pos: 'noun', mean: 'run' }], familyChecked: true, familyV: 2 }),
+  w('f5', 'düşmek', 'tr', { de: 'fallen', en: 'to fall', family: [{ term: 'peşine düşmek', pos: 'other', mean: 'chase' }], familyChecked: true }),   // old v1 family
+  w('f6', 'peşine düşmek', 'tr', { pos: 'phrase', de: 'verfolgen', en: 'to chase' }),
 ], days: {}, deleted: {} });
 
 fs.mkdirSync('test/out', { recursive: true });
@@ -29,21 +32,23 @@ const errors = []; page.on('pageerror', (e) => errors.push(e.message));
 
 // 1. backfill on open: every unchecked word is asked once, meaning in the first other picked language
 await page.goto(BASE + '/#liste', { waitUntil: 'networkidle' });
-await page.waitForFunction(() => { const d = JSON.parse(localStorage.getItem('kd.data') || '{}'); return (d.words || []).filter((x) => x.familyChecked).length === 4; }, null, { timeout: 15000 });
+await page.waitForFunction(() => { const d = JSON.parse(localStorage.getItem('kd.data') || '{}'); return (d.words || []).filter((x) => x.familyV === 2).length === 6; }, null, { timeout: 15000 });
 const asked = await seen();
-assert.deepEqual(asked.sort(), ['decide>de', 'der Tisch>en', 'entscheiden>en'], 'old words asked once; an already checked word is not');
+assert.deepEqual(asked.sort(), ['decide>de', 'der Tisch>en', 'düşmek>de', 'entscheiden>en'], 'old words and v1 families asked once; an up-to-date word and a phrase are not');
 const local = Object.fromEntries((await page.evaluate(() => JSON.parse(localStorage.getItem('kd.data')).words)).map((x) => [x.id, x]));
 assert.deepEqual(local.f1.family, [{ term: 'die Entscheidung', pos: 'noun', mean: 'decision' }, { term: 'entschieden', pos: 'adjective', mean: 'determined' }], 'the word itself and duplicates are dropped');
 assert.equal(local.f2.family.length, 2);
 assert.deepEqual(local.f3.family, [], 'no common relatives: empty, but checked');
-assert.equal(local.f4.family[0].term, 'der Lauf', 'an existing family is kept');
+assert.equal(local.f4.family[0].term, 'der Lauf', 'an up-to-date family is kept');
+assert.deepEqual(local.f5.family.map((f) => f.term), ['düşüş', 'düşürmek'], 'no idiom containing the word, no inflected form, no unrelated word');
+assert.deepEqual(local.f6.family, [], 'a phrase gets no family');
 
 // 2. the list card shows it when opened; a word without relatives shows nothing
 const card = page.locator('#all .word[data-id="f1"]');
 await card.locator('.term').click();
 await page.waitForSelector('#all .word[data-id="f1"] .family');
 const ftxt = await card.locator('.family').textContent();
-assert.match(ftxt, /Word family/); assert.match(ftxt, /die Entscheidung/); assert.match(ftxt, /decision/); assert.match(ftxt, /entschieden/);
+assert.match(ftxt, /Word family/); assert.match(ftxt, /die Entscheidung\s*\(decision\)/); assert.match(ftxt, /entschieden/);
 assert.equal(await page.locator('#all .word[data-id="f3"] .family').count(), 0);
 await page.screenshot({ path: 'test/out/family-list.png' });
 
@@ -59,7 +64,7 @@ await page.screenshot({ path: 'test/out/family-review.png' });
 await page.goto(BASE + '/#ekle', { waitUntil: 'networkidle' });
 await page.fill('#term', 'Gelassenheit'); await page.click('#translateBtn');
 await page.waitForSelector('#saveBtn', { state: 'visible' }); await page.click('#saveBtn');
-await page.waitForFunction(() => JSON.parse(localStorage.getItem('kd.data')).words.some((x) => /Gelassenheit/.test(x.term) && x.familyChecked), null, { timeout: 15000 });
+await page.waitForFunction(() => JSON.parse(localStorage.getItem('kd.data')).words.some((x) => /Gelassenheit/.test(x.term) && x.familyV === 2), null, { timeout: 15000 });
 assert.equal((await seen()).filter((x) => /Gelassenheit/.test(x)).length, 1);
 
 // 5. reload: nothing asked again
@@ -72,13 +77,14 @@ const c2 = page.locator('#all .word[data-id="f2"]');
 await page.goto(BASE + '/#liste', { waitUntil: 'networkidle' }); await c2.locator('.term').click(); await c2.locator('.edit-btn').click();
 await c2.locator('textarea[data-k="en"]').fill('entscheiden');
 await c2.locator('.esave').click();
-await page.waitForFunction(() => { const x = JSON.parse(localStorage.getItem('kd.data')).words.find((y) => y.id === 'f2'); return x.term === 'entscheiden' && x.familyChecked && x.family.length === 2 && x.family[0].term === 'die Entscheidung'; }, null, { timeout: 15000 });
+await page.waitForFunction(() => { const x = JSON.parse(localStorage.getItem('kd.data')).words.find((y) => y.id === 'f2'); return x.term === 'entscheiden' && x.familyV === 2 && x.family.length === 2 && x.family[0].term === 'die Entscheidung'; }, null, { timeout: 15000 });
 
 // 7. it reaches the server backup
 await page.waitForTimeout(2500);
 const sv = Object.fromEntries((await api('GET', '/api/sync')).json.data.words.map((x) => [x.id, x]));
 assert.equal(sv.f1.family[0].term, 'die Entscheidung'); assert.equal(sv.f1.familyChecked, true);
 assert.equal(sv.f3.familyChecked, true);
+assert.equal(sv.f5.family.length, 2); assert.equal(sv.f5.familyV, 2);
 assert.deepEqual(errors, []);
 await browser.close();
 console.log('word family e2e OK');

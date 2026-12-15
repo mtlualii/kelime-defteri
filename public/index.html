@@ -128,6 +128,7 @@ body::before {
 .family > b { font-size: 13px; color: var(--muted); font-weight: 600; }
 .family .fam { display: inline-flex; align-items: baseline; gap: 4px; }
 .family .fam i { color: var(--muted); font-style: normal; font-size: 13px; }
+.family .fsep { color: var(--muted); }
 
 main .wrap { padding-block: 16px calc(88px + env(safe-area-inset-bottom, 0px)); display: grid; gap: 16px; }
 .view[hidden] { display: none !important; }
@@ -727,7 +728,7 @@ main .wrap { padding-bottom: calc(104px + env(safe-area-inset-bottom, 0px)); }
   const tipHTML = (w) => w && w.tip ? '<div class="tip"><b>💡 Memory tip</b><span>' + esc(w.tip) + '</span>' + (w.tipEx ? '<div class="exline"><span class="chip ' + (isTarget(w.lang) ? w.lang : 'xx') + '">' + esc(chipTxt(w.lang)) + '</span><span>' + esc(w.tipEx) + '</span>' + spkHTML(w.tipEx, w.lang) + '</div>' : '') + '</div>' : '';
   // Word family: 2-3 common words from the same root, in the word's own language (e.g. entscheiden → die Entscheidung), with a short meaning.
   const familyHTML = (w) => w && Array.isArray(w.family) && w.family.length ? '<div class="family"><b>Word family</b>' + w.family.map((f) =>
-    '<span class="fam"><span class="fterm">' + esc(f.term) + '</span>' + (POS_TR[f.pos] ? '<span class="postag">' + esc(POS_TR[f.pos]) + '</span>' : '') + (f.mean ? '<i>' + esc(f.mean) + '</i>' : '') + '</span>').join('') + '</div>' : '';
+    '<span class="fam"><span class="fterm">' + esc(f.term) + '</span>' + (f.mean ? '<i>(' + esc(f.mean) + ')</i>' : '') + '</span>').join('<span class="fsep">·</span>') + '</div>' : '';
   const SPK_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4z"/><path d="M16 9a4 4 0 0 1 0 6"/><path d="M18.5 6.5a7.5 7.5 0 0 1 0 11"/></svg>';
 
   const state = {
@@ -1675,7 +1676,7 @@ main .wrap { padding-bottom: calc(104px + env(safe-area-inset-bottom, 0px)); }
     if (isTarget(w.lang)) patch.term = patch[w.lang] || w.term;
     else { patch.source = get('src') || w.term; patch.term = patch.source; }
     const refam = norm(patch.term) !== norm(w.term);   // a changed word gets a new word family
-    if (refam) { patch.family = []; patch.familyChecked = false; }
+    if (refam) { patch.family = []; patch.familyChecked = false; patch.familyV = 0; }
     const btn = card.querySelector('.esave'); if (btn) btn.disabled = true;
     try {
       if (w._local || !state.db) { Object.assign(w, patch); renderAll(); }
@@ -2105,31 +2106,50 @@ main .wrap { padding-bottom: calc(104px + env(safe-area-inset-bottom, 0px)); }
     } catch (err) {}
     tipBusy = false;
   }
-  // Word family for every word (new ones after saving, older ones once on app open): `family` = [{term, pos, mean}], `familyChecked` marks it done.
+  // Word family for every word (new ones after saving, older ones once on app open): `family` = [{term, pos, mean}], `familyV` = rules version it was made with.
+  // v2: only single words clearly derived from the word (no phrases or idioms that contain it, no word it is part of); phrases get no family.
+  const FAMILY_V = 2;
   let familyBusy = false, familyAgain = false;
   const famMeanLang = (w) => LANGS.find((l) => l !== w.lang) || 'en';
+  // the bare word: no article / "to" / "sich", lower case, accents dropped (Fähre → fahre, düşmek → dusmek)
+  const famCore = (t) => String(t || '').toLocaleLowerCase('tr-TR').replace(/\(.*?\)/g, ' ').trim().replace(/^(der|die|das|to|sich|the|a|an)\s+/, '').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/ı/g, 'i').trim();
+  const famIsPhrase = (w) => w.pos === 'phrase' || /\s/.test(famCore(w.term));
+  const famStem = (w) => { const c = famCore(w.term); return w.lang === 'tr' ? c.replace(/m[ae]k$/, '') : w.lang === 'de' ? c.replace(/e?n$/, '') : c; };
+  function famKeep(w, f) {
+    const c = famCore(f.term), self = famCore(w.term);
+    if (!c || c.length > 40 || /\s/.test(c) || c === self) return false;                       // one word, not the word itself
+    if (c.startsWith(self) && c.length - self.length <= (w.lang === 'en' ? 2 : 3)) return false;  // only an inflected form (decided, düşmekte)
+    if (!/^[a-z]/.test(self)) return true;                                                        // other scripts: trust the model
+    const st = famStem(w), k = Math.min(st.length, 4);
+    if (k < 3) return true;
+    return [...Array(Math.max(1, st.length - k + 1)).keys()].some((i) => c.includes(st.slice(i, i + k)));   // shares part of the stem
+  }
   function familyPrompt(batch) {
     return [INTRO, 'Words for word families (JSON): ' + JSON.stringify(batch.map((w) => ({ id: w.id, word: w.term, lang: w.lang, pos: w.pos || null, meaningHint: w.sense || null,
         translations: Object.fromEntries(LANGS.filter((l) => w[l]).map((l) => [l, w[l]])), meaningLang: famMeanLang(w) }))),
-      'For each word list its word family: 2 or 3 common, everyday words built from the same root, in the word\'s OWN language ("lang"), e.g. for German "entscheiden": "die Entscheidung", "entschieden"; for English "decide": "decision", "decisive". Never the word itself or a mere inflected form of it (no plurals, conjugations, comparatives), never a translation, never rare or made-up words. Write nouns as a learner would learn them (German nouns with der/die/das). Give each its part of speech and a short meaning (1-3 words) in the language "meaningLang". If the word has no common relatives, give an empty list.',
+      'For each word list its word family: up to 3 common, everyday SINGLE words in the word\'s OWN language ("lang") that are clearly made from this word by adding or changing a prefix or suffix, so a learner sees at once that they belong together and the meaning is related. Examples: German "entscheiden" → "die Entscheidung", "entschieden"; English "decide" → "decision", "decisive"; Turkish "düşmek" → "düşüş", "düşürmek".',
+      'Never: phrases, idioms or collocations (Turkish "düşmek" → NOT "peşine düşmek"), a longer expression that contains the word, a word that is only a part of it, the word itself or its inflected forms (plurals, conjugations, comparatives), translations, words that only share a distant historical root but mean something unrelated, rare or made-up words. If the word is itself a phrase or has no such common relatives, give an empty list. Fewer good words are better than three doubtful ones.',
+      'Write nouns as a learner would learn them (German nouns with der/die/das). Give each its part of speech and a short meaning (1-3 words) in the language "meaningLang".',
       'Reply with ONLY one JSON array: [{"id": "...", "family": [{"term": "...", "pos": "noun" | "verb" | "adjective" | "adverb" | "other", "mean": "..."}]}], one object per word, same order.'].join('\n');
   }
   async function backfillFamily() {
     if (familyBusy) { familyAgain = true; return; }
     if (!state.sample || state.sampleOff || !getToken() || !state.db) return;
-    const todo = data.words.filter((w) => !w.familyChecked && !w._local && !data.deleted[w.id]);
+    const todo = data.words.filter((w) => (w.familyV || 0) < FAMILY_V && !w._local && !data.deleted[w.id]);
     if (!todo.length) return;
     familyBusy = true; familyAgain = false;
     try {
-      for (let i = 0; i < todo.length; i += BULK_MAX) {
-        const batch = todo.slice(i, i + BULK_MAX);
+      for (const w of todo.filter(famIsPhrase)) await state.db.doc('words/' + w.id).update({ family: [], familyChecked: true, familyV: FAMILY_V });
+      const ask = todo.filter((w) => !famIsPhrase(w));
+      for (let i = 0; i < ask.length; i += BULK_MAX) {
+        const batch = ask.slice(i, i + BULK_MAX);
         const arr = await state.sample.json(familyPrompt(batch), { modelTier: 'quick', cache: false });
         for (const r of (Array.isArray(arr) ? arr : [])) {
-          const w = r && wordById(r.id); if (!w || w.familyChecked || !Array.isArray(r.family)) continue;
-          const self = norm(w.term), seen = new Set([self]);
+          const w = r && wordById(r.id); if (!w || (w.familyV || 0) >= FAMILY_V || !Array.isArray(r.family)) continue;
+          const seen = new Set();
           const family = r.family.map((f) => ({ term: str(f && f.term), pos: POS_TR.hasOwnProperty(f && f.pos) ? f.pos : '', mean: str(f && f.mean) }))
-            .filter((f) => f.term && f.term.length <= 60 && !seen.has(norm(f.term)) && seen.add(norm(f.term))).slice(0, 3);
-          await state.db.doc('words/' + w.id).update({ family, familyChecked: true });
+            .filter((f) => famKeep(w, f) && !seen.has(famCore(f.term)) && seen.add(famCore(f.term))).slice(0, 3);
+          await state.db.doc('words/' + w.id).update({ family, familyChecked: true, familyV: FAMILY_V });
         }
       }
     } catch (err) {}
@@ -2312,7 +2332,7 @@ main .wrap { padding-bottom: calc(104px + env(safe-area-inset-bottom, 0px)); }
   // Updates: look for a new version on start and every time the app comes back to the foreground
   // (an installed iPhone app resumes instead of reloading). A new version applies itself right away
   // unless you're typing or in the middle of a review; then a "Reload" prompt stays until tapped.
-  const APP_VERSION = 'kd-v34';
+  const APP_VERSION = 'kd-v35';
   if ('serviceWorker' in navigator) {
     let reloading = false;
     const busy = () => { const a = document.activeElement; return rev.active || !!(a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && a.value); };
