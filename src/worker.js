@@ -33,6 +33,16 @@ function safeEqual(a, b) {
   return diff === 0;
 }
 
+// Invite codes: 12 letters/digits without look-alikes (0/o, 1/l/i), shown as xxxx-xxxx-xxxx.
+const GUEST_LIMIT = 40;   // translations per guest per day (the owner can change it in Settings)
+const CODE_ABC = 'abcdefghjkmnpqrstuvwxyz23456789';
+function newCode() {
+  const r = crypto.getRandomValues(new Uint8Array(12));
+  const c = Array.from(r, (b) => CODE_ABC[b % CODE_ABC.length]).join('');
+  return c.slice(0, 4) + '-' + c.slice(4, 8) + '-' + c.slice(8);
+}
+const normCode = (c) => String(c || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+
 export class Store extends DurableObject {
   async getData() { return (await this.ctx.storage.get('data')) || null; }
 
@@ -139,6 +149,58 @@ export class Store extends DurableObject {
     }
     console.log('ar-cleanup', JSON.stringify(rec));
     return rec;
+  }
+
+  // ---------- invite codes (kept only in the owner's store, 'main') ----------
+  // Each invite = one guest with their own store 'u:<id>' (own words, settings, notifications).
+  // Translation runs on the owner's API key, so every guest has a daily limit of translations.
+  async listInvites() { return (await this.ctx.storage.get('invites')) || {}; }
+  async guestLimit() { const v = await this.ctx.storage.get('guestLimit'); return Number.isInteger(v) ? v : GUEST_LIMIT; }
+  async setGuestLimit(n) { await this.ctx.storage.put('guestLimit', n); return n; }
+  async createInvite(name, now = Date.now()) {
+    const inv = await this.listInvites();
+    const used = new Set(Object.values(inv).map((i) => normCode(i.code)));
+    let code; do { code = newCode(); } while (used.has(normCode(code)));
+    const id = newCode().replace(/-/g, '');
+    inv[id] = { id, code, name: String(name || '').trim().slice(0, 40) || 'Guest', createdAt: new Date(now).toISOString(), revokedAt: null, day: null, used: 0, seen: null };
+    await this.ctx.storage.put('invites', inv);
+    return inv[id];
+  }
+  async revokeInvite(id, now = Date.now()) {
+    const inv = await this.listInvites();
+    if (!inv[id]) return null;
+    if (!inv[id].revokedAt) inv[id].revokedAt = new Date(now).toISOString();
+    await this.ctx.storage.put('invites', inv);
+    return inv[id];
+  }
+  /** The guest a code belongs to (revoked codes don't count); notes the day the guest was last seen. */
+  async findInvite(code, now = Date.now()) {
+    const c = normCode(code);
+    if (!c) return null;
+    const inv = await this.listInvites();
+    const g = Object.values(inv).find((i) => !i.revokedAt && normCode(i.code) === c);
+    if (!g) return null;
+    const day = new Date(now).toISOString().slice(0, 10);
+    if (g.seen !== day) { g.seen = day; await this.ctx.storage.put('invites', inv); }
+    return g;
+  }
+  /** Counts one translation for a guest; false once today's limit is reached (days are UTC). */
+  async useQuota(id, now = Date.now()) {
+    const inv = await this.listInvites();
+    const g = inv[id];
+    if (!g || g.revokedAt) return { ok: false, used: 0, limit: 0 };
+    const limit = await this.guestLimit();
+    const day = new Date(now).toISOString().slice(0, 10);
+    if (g.day !== day) { g.day = day; g.used = 0; }
+    if (g.used >= limit) return { ok: false, used: g.used, limit };
+    g.used++;
+    await this.ctx.storage.put('invites', inv);
+    return { ok: true, used: g.used, limit };
+  }
+  async quota(id, now = Date.now()) {
+    const g = (await this.listInvites())[id];
+    const day = new Date(now).toISOString().slice(0, 10);
+    return { used: g && g.day === day ? g.used : 0, limit: await this.guestLimit() };
   }
 
   /** VAPID key pair, generated once. publicKey = base64url raw P-256 point, privateKey = JWK `d`. */
@@ -295,13 +357,19 @@ export class Store extends DurableObject {
   }
 }
 
-function store(env) { return env.STORE.get(env.STORE.idFromName('main')); }
+function store(env, name = 'main') { return env.STORE.get(env.STORE.idFromName(name)); }
+const guestStore = (env, id) => store(env, 'u:' + id);
 
-function auth(req, env) {
-  if (!env.APP_TOKEN) return 'setup';
+/** Who is calling: the owner (APP_TOKEN, store 'main') or a guest with an invite code (own store). */
+async function auth(req, env) {
+  if (!env.APP_TOKEN) return { status: 'setup' };
   const m = (req.headers.get('authorization') || '').match(/^Bearer\s+(.+)$/i);
   const t = m ? m[1].trim() : '';
-  return t && safeEqual(t, env.APP_TOKEN) ? 'ok' : 'unauthorized';
+  if (!t) return { status: 'unauthorized' };
+  if (safeEqual(t, env.APP_TOKEN)) return { status: 'ok', role: 'owner', s: store(env) };
+  const g = await store(env).findInvite(t);
+  if (g) return { status: 'ok', role: 'guest', guest: g, s: guestStore(env, g.id) };
+  return { status: 'unauthorized' };
 }
 
 async function readBody(req) {
@@ -326,12 +394,16 @@ async function callModel(env, prompt) {
 }
 const SYSTEM = 'You are the translation engine behind a personal vocabulary app (English, German, Turkish; the input may be in any language). Reply with exactly the JSON the user asks for: no prose, no markdown, no code fences.';
 
-async function translate(req, env) {
+async function translate(req, env, who) {
   if (!env.ANTHROPIC_API_KEY) return fail(503, 'no_api_key', 'ANTHROPIC_API_KEY is not set in Cloudflare.');
   const body = await readBody(req);
   const prompt = body && typeof body.prompt === 'string' ? body.prompt.trim() : '';
   if (!prompt) return fail(400, 'bad_request', 'prompt gerekli');
   if (prompt.length > 20000) return fail(413, 'bad_request', 'prompt too long');
+  if (who && who.role === 'guest') {
+    const q = await store(env).useQuota(who.guest.id);
+    if (!q.ok) return fail(429, 'daily_limit', 'Today\'s limit of ' + q.limit + ' translations is used up. It resets tomorrow; until then you can fill in the fields yourself.');
+  }
 
   const client = new Anthropic({ apiKey: env.ANTHROPIC_API_KEY, baseURL: env.ANTHROPIC_BASE_URL || undefined, maxRetries: 1, timeout: 90_000 });
   let res;
@@ -369,16 +441,44 @@ async function api(req, env, url) {
     return json({ ok: true, configured: { APP_TOKEN: !!env.APP_TOKEN, ANTHROPIC_API_KEY: !!env.ANTHROPIC_API_KEY }, model: env.MODEL || 'claude-opus-5-5' });
   }
 
-  const a = auth(req, env);
-  if (a === 'setup') return fail(503, 'setup', 'APP_TOKEN is not set on the server. Cloudflare → Worker → Settings → Variables and Secrets.');
-  if (a !== 'ok') return fail(401, 'unauthorized', 'Wrong access password.');
+  const who = await auth(req, env);
+  if (who.status === 'setup') return fail(503, 'setup', 'APP_TOKEN is not set on the server. Cloudflare → Worker → Settings → Variables and Secrets.');
+  if (who.status !== 'ok') return fail(401, 'unauthorized', 'Wrong access password.');
+  const owner = who.role === 'owner';
+  const ownerOnly = () => fail(403, 'owner_only', 'Only the app\'s owner can do this.');
 
-  const s = store(env);
+  const s = who.s;
   if (path === '/api/me' && method === 'GET') {
     const [vapid, subs, data, last, settings] = await Promise.all([s.getVapid(), s.listSubs(), s.getData(), s.lastRemind(), s.getSettings()]);
-    return json({ ok: true, settings, vapid: vapid.publicKey, subs: Object.keys(subs).length, anthropic: !!env.ANTHROPIC_API_KEY, model: env.MODEL || 'claude-opus-5-5', syncedAt: data ? data.syncedAt : null, words: data ? data.words.length : 0, lastRemind: last });
+    const extra = owner ? { role: 'owner' } : { role: 'guest', name: who.guest.name, quota: await store(env).quota(who.guest.id) };
+    return json(Object.assign({ ok: true, settings, vapid: vapid.publicKey, subs: Object.keys(subs).length, anthropic: !!env.ANTHROPIC_API_KEY, model: env.MODEL || 'claude-opus-5-5', syncedAt: data ? data.syncedAt : null, words: data ? data.words.length : 0, lastRemind: last }, extra));
   }
-  if (path === '/api/translate' && method === 'POST') return translate(req, env);
+  if (path === '/api/translate' && method === 'POST') return translate(req, env, who);
+
+  // Invite codes: owner only. GET list, POST {name} creates, DELETE {id} revokes, POST /limit {limit} sets the daily limit.
+  if (path.startsWith('/api/invites')) {
+    if (!owner) return ownerOnly();
+    if (path === '/api/invites' && method === 'GET') return json(await inviteList(env));
+    if (path === '/api/invites' && method === 'POST') {
+      const body = await readBody(req);
+      const inv = await s.createInvite(body && body.name);
+      return json(Object.assign({ ok: true, invite: inv }, await inviteList(env)));
+    }
+    if (path === '/api/invites' && method === 'DELETE') {
+      const body = await readBody(req);
+      if (!body || typeof body.id !== 'string') return fail(400, 'bad_request', 'id gerekli');
+      if (!(await s.revokeInvite(body.id))) return fail(404, 'not_found', 'No such invite');
+      return json(Object.assign({ ok: true }, await inviteList(env)));
+    }
+    if (path === '/api/invites/limit' && method === 'POST') {
+      const body = await readBody(req);
+      const n = body && Number(body.limit);
+      if (!Number.isInteger(n) || n < 0 || n > 1000) return fail(400, 'bad_request', 'limit must be 0–1000');
+      await s.setGuestLimit(n);
+      return json(Object.assign({ ok: true }, await inviteList(env)));
+    }
+    return fail(404, 'not_found', 'No such endpoint');
+  }
   if (path === '/api/sync' && method === 'GET') return json({ data: await s.getData() });
   if (path === '/api/sync' && method === 'POST') {
     const body = await readBody(req);
@@ -393,14 +493,17 @@ async function api(req, env, url) {
     return json({ ok: true, settings: await s.setSettings(body) });
   }
   if (path === '/api/tick' && method === 'POST') {
+    if (!owner) return ownerOnly();
     const at = url.searchParams.get('at');
-    return json(await s.tick({ now: at ? Date.parse(at) : Date.now(), reset: url.searchParams.get('reset') === '1' }));
+    const user = url.searchParams.get('user');
+    return json(await (user ? guestStore(env, user) : s).tick({ now: at ? Date.parse(at) : Date.now(), reset: url.searchParams.get('reset') === '1' }));
   }
   if (path === '/api/collocations' && (method === 'GET' || method === 'POST')) {
+    if (!owner && method === 'POST') return ownerOnly();
     try { return json(await s.collocations({ dry: method === 'GET', max: Math.min(20, Number(url.searchParams.get('max')) || 3) })); }
     catch (e) { console.error('colloc error', e && e.message); return fail(502, 'upstream', 'Could not create collocations.'); }
   }
-  if (path === '/api/ar-cleanup' && method === 'GET') return json({ cleanup: await s.getCleanup() });
+  if (path === '/api/ar-cleanup' && method === 'GET' && owner) return json({ cleanup: await s.getCleanup() });
   if (path === '/api/subscribe' && method === 'POST') {
     const body = await readBody(req);
     const sub = body && body.subscription;
@@ -421,6 +524,25 @@ async function api(req, env, url) {
   return fail(404, 'not_found', 'No such endpoint');
 }
 
+async function inviteList(env) {
+  const s = store(env);
+  const [inv, limit] = await Promise.all([s.listInvites(), s.guestLimit()]);
+  const day = new Date().toISOString().slice(0, 10);
+  const invites = Object.values(inv).sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+    .map((i) => ({ id: i.id, code: i.code, name: i.name, createdAt: i.createdAt, revokedAt: i.revokedAt, seen: i.seen, usedToday: i.day === day ? i.used : 0 }));
+  return { invites, limit };
+}
+
+/** Cron: the owner's morning/evening run, then each guest's (revoked guests are skipped). */
+async function tickAll(env) {
+  try { const r = await store(env).tick(); if (r.ran) console.log('remind', JSON.stringify(r)); } catch (e) { console.error('tick main', e && e.message); }
+  const inv = await store(env).listInvites();
+  for (const g of Object.values(inv)) {
+    if (g.revokedAt) continue;
+    try { const r = await guestStore(env, g.id).tick(); if (r.ran) console.log('remind guest', g.id, JSON.stringify(r)); } catch (e) { console.error('tick guest', g.id, e && e.message); }
+  }
+}
+
 export default {
   async fetch(req, env, ctx) {
     const url = new URL(req.url);
@@ -433,6 +555,6 @@ export default {
     }
   },
   async scheduled(event, env, ctx) {
-    ctx.waitUntil(store(env).tick().then((r) => { if (r.ran) console.log('remind', JSON.stringify(r)); }));
+    ctx.waitUntil(tickAll(env));
   },
 };

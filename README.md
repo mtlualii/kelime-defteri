@@ -47,3 +47,11 @@ birlikte kullanılan fiil/sıfat/zarfı yeni bir kelime olarak ekler (`link: 'co
 kelimeleri de tamamlar. Her kaynak kelime bir kez işlenir (DO storage `collocDone`).
 `GET /api/collocations` bekleyenleri gösterir, `POST /api/collocations?max=N` hemen çalıştırır.
 Listede bir kelime açılınca "Connected words" ağacı kaynak kelimeyi ve ondan türeyenleri gösterir.
+
+## Sharing with invite codes (v36)
+
+Settings → "Share the app" (only with the owner's APP_TOKEN): type a name, tap Invite, and send the text it
+shares (link + code). Each guest enters their code once and gets their own notebook on the server (their own
+Durable Object `u:<id>`), with their own settings and notifications. Translations run on the owner's
+ANTHROPIC_API_KEY, limited per guest per day (default 40, changeable in Settings). Revoke stops a code at once.
+The owner's data stays in the `main` Durable Object, unchanged. Test: `test/invite-e2e.mjs`.
