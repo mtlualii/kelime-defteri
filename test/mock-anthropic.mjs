@@ -68,6 +68,14 @@ function answerFor0(prompt) {
   if (/example sentence/i.test(prompt) && !/"lang"/.test(prompt)) {
     return { en: 'A fresh example.', de: 'Ein frisches Beispiel.', tr: 'Taze bir örnek.' };
   }
+  if (/kaldıraç/.test(prompt)) {
+    // first answer puts the German word into the English field; the re-ask (it names the clash) gets it right
+    const fixed = /gave the same word "(der )?Hebel" for German \(de\) and English \(en\)/.test(prompt);
+    return { lang: 'tr', langName: 'Turkish', source: '', en: fixed ? 'lever' : 'Hebel', de: 'der Hebel', tr: 'kaldıraç', plural: 'die Hebel', pos: 'noun', note: '', example: { de: 'Er zog am Hebel.', en: fixed ? 'He pulled the lever.' : 'Er zog am Hebel.', tr: 'Kaldıracı çekti.' }, alternatives: [] };
+  }
+  if (/Hotel/.test(prompt) && /Input word/.test(prompt)) {
+    return { lang: 'de', langName: 'German', source: '', en: 'hotel', de: 'das Hotel', tr: 'otel', plural: 'die Hotels', pos: 'noun', note: '', example: { de: 'Das Hotel ist neu.', en: 'The hotel is new.', tr: 'Otel yeni.' }, alternatives: [] };
+  }
   if (/Gelassenheit/.test(prompt)) {
     return { lang: 'de', langName: 'Almanca', source: '', en: 'serenity', de: 'die Gelassenheit', tr: 'sükûnet', plural: '', pos: 'noun', note: '', example: { en: 'She faced it with serenity.', de: 'Sie begegnete dem mit Gelassenheit.', tr: 'Onu sükûnetle karşıladı.' }, alternatives: [] };
   }
@@ -87,7 +95,7 @@ http.createServer((req, res) => {
     if (key !== 'sk-ant-test') { console.log('bad key header:', JSON.stringify(req.headers)); res.statusCode = 401; res.setHeader('content-type', 'application/json'); res.end(JSON.stringify({ type: 'error', error: { type: 'authentication_error', message: 'invalid x-api-key' } })); return; }
     let j = {}; try { j = JSON.parse(body); } catch (e) { /* ignore */ }
     const prompt = (((j.messages || [])[0] || {}).content) || '';
-    seen.push({ model: j.model, betas: req.headers['anthropic-beta'], fallbacks: j.fallbacks, effort: j.output_config && j.output_config.effort, len: String(prompt).length, colloc: /strongest collocate/.test(String(prompt)), family: /Words for word families/.test(String(prompt)) ? JSON.parse(String(prompt).match(/Words for word families \(JSON\): (\[.*\])/)[1]).map((w) => w.word + '>' + w.meaningLang) : undefined, senseOwn: /"sense"/.test(String(prompt)) ? /written in the word's OWN language/.test(String(prompt)) : undefined, pairRetry: /Your last answer missed the learner's word/.test(String(prompt)) });
+    seen.push({ model: j.model, betas: req.headers['anthropic-beta'], fallbacks: j.fallbacks, effort: j.output_config && j.output_config.effort, len: String(prompt).length, colloc: /strongest collocate/.test(String(prompt)), family: /Words for word families/.test(String(prompt)) ? JSON.parse(String(prompt).match(/Words for word families \(JSON\): (\[.*\])/)[1]).map((w) => w.word + '>' + w.meaningLang) : undefined, senseOwn: /"sense"/.test(String(prompt)) ? /written in the word's OWN language/.test(String(prompt)) : undefined, pairRetry: /Your last answer missed the learner's word/.test(String(prompt)), input: (String(prompt).match(/Input word or phrase: "([^"]*)"/) || [])[1], sameRetry: /gave the same word/.test(String(prompt)) });
     const text = '```json\n' + JSON.stringify(answerFor(String(prompt))) + '\n```';   // fences on purpose: parser must cope
     res.setHeader('content-type', 'application/json');
     res.end(JSON.stringify({ id: 'msg_mock', type: 'message', role: 'assistant', model: j.model, stop_reason: 'end_turn', stop_sequence: null, content: [{ type: 'text', text }], usage: { input_tokens: 100, output_tokens: 50 } }));

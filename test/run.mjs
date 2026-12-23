@@ -37,6 +37,7 @@ const APP = [
   'fold-test',        // collapsible "Recent" stays as left
   'update-test',      // app updates itself (service worker version)
   'tts-test',         // Read-aloud buttons everywhere + iOS speech quirks
+  'same-word-e2e',    // two languages with the same word (kaldıraç → EN "Hebel"): asked once more
   'invite-e2e',       // invite codes: own notebook per guest, daily limit, revoke, Share in Settings; owner unchanged
 ];
 

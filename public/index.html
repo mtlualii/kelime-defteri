@@ -1032,7 +1032,12 @@ main .wrap { padding-bottom: calc(104px + env(safe-area-inset-bottom, 0px)); }
     if (!state.sample || state.sampleOff) { openManual(term); return; }
     setBusy(true);
     try {
-      const r = await state.sample.json(prompt(term, state.lang, pinned), { modelTier: 'quick' });
+      let r = await state.sample.json(prompt(term, state.lang, pinned), { modelTier: 'quick' });
+      // the model sometimes writes one language's word into another's field (kaldıraç → EN "Hebel"): ask once more
+      const same = sameLangs(r);
+      if (same) {
+        try { const again = await state.sample.json(prompt(term, state.lang, pinned) + '\n\n' + sameNote(same, r), { modelTier: 'quick' }); if (again && typeof again === 'object' && !sameLangs(again)) r = again; } catch (e) {}
+      }
       applyResult(term, r);
     } catch (err) {
       const code = err && err.code;
@@ -1084,6 +1089,19 @@ main .wrap { padding-bottom: calc(104px + env(safe-area-inset-bottom, 0px)); }
       example: Object.fromEntries(LANGS.map((l) => [l, str(ex[l])])),
     };
   }
+
+  // Two target languages with the same word (articles ignored), e.g. EN "Hebel" and DE "der Hebel": [l1, l2] or null.
+  // Words that really are the same (Hotel, Taxi) cost one extra request and keep the second answer's fields.
+  const bareWord = (v) => str(v).toLowerCase().replace(/^(der|die|das|the|to|a|an)\s+/, '').trim();
+  function sameLangs(r) {
+    if (!r || typeof r !== 'object') return null;
+    for (let i = 0; i < LANGS.length; i++) for (let j = i + 1; j < LANGS.length; j++) {
+      const a = bareWord(r[LANGS[i]]), b = bareWord(r[LANGS[j]]);
+      if (a && a === b) return [LANGS[i], LANGS[j]];
+    }
+    return null;
+  }
+  const sameNote = ([a, b], r) => 'Check: a previous answer gave the same word "' + str(r[b]) + '" for ' + LANG_EN[a].split(' (')[0] + ' (' + a + ') and ' + LANG_EN[b].split(' (')[0] + ' (' + b + '). Each field must be the word in ITS OWN language. Keep them identical only if the word really is spelled the same in both languages.';
 
   function applyResult(typed, r) {
     if (!r || typeof r !== 'object') throw { code: 'invalid_json' };
@@ -2425,7 +2443,7 @@ main .wrap { padding-bottom: calc(104px + env(safe-area-inset-bottom, 0px)); }
   // Updates: look for a new version on start and every time the app comes back to the foreground
   // (an installed iPhone app resumes instead of reloading). A new version applies itself right away
   // unless you're typing or in the middle of a review; then a "Reload" prompt stays until tapped.
-  const APP_VERSION = 'kd-v36';
+  const APP_VERSION = 'kd-v37';
   if ('serviceWorker' in navigator) {
     let reloading = false;
     const busy = () => { const a = document.activeElement; return rev.active || !!(a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && a.value); };
