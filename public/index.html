@@ -91,6 +91,14 @@ html { -webkit-text-size-adjust: 100%; }
 .prefs .srow b { display: block; font-size: 15px; }
 .prefs .srow .btn { flex: 0 0 auto; }
 .nudge { align-items: center; }
+.invrow { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 8px 0; border-top: 1px solid var(--line); }
+.invrow .who { flex: 1 1 140px; min-width: 0; }
+.invrow code { display: block; white-space: nowrap; font-size: 15px; letter-spacing: .5px; user-select: all; -webkit-user-select: all; }
+#invForm .btn { white-space: nowrap; }
+.invrow.off { opacity: .55; }
+#invName { min-width: 0; }
+#invName, #guestLimit { font: inherit; color: var(--fg); background: var(--bg); border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; font-size: 16px; }
+#guestLimit { width: 80px; }
 .nudge .btn { flex: 0 0 auto; }
 .nudge .x { background: none; border: 0; color: inherit; font-size: 20px; line-height: 1; padding: 0 2px; cursor: pointer; opacity: .7; }
 body {
@@ -517,9 +525,9 @@ main .wrap { padding-bottom: calc(104px + env(safe-area-inset-bottom, 0px)); }
       <div class="stack">
         <section class="card stack" id="tokenCard" hidden>
           <h2 class="title" style="font-size:20px">Access password</h2>
-          <p class="hint">Enter the password you set in Cloudflare (APP_TOKEN) once to turn on translation, backup and the daily reminder. It is stored on this device; words are saved on this device even without it.</p>
+          <p class="hint">Enter your password or invite code once to turn on translation, backup and the daily reminder. It is stored on this device; words are saved on this device even without it.</p>
           <form class="row" id="tokenForm" autocomplete="off">
-            <input type="password" id="tokenInput" class="grow" placeholder="Password" autocapitalize="off" autocorrect="off" spellcheck="false">
+            <input type="password" id="tokenInput" class="grow" placeholder="Password or invite code" autocapitalize="off" autocorrect="off" spellcheck="false">
             <button class="btn primary" type="submit">Connect</button>
           </form>
           <p class="hint" id="tokenMsg"></p>
@@ -652,6 +660,18 @@ main .wrap { padding-bottom: calc(104px + env(safe-area-inset-bottom, 0px)); }
             <div><b>Translation languages</b><p class="hint">Translations and example sentences come in the languages you pick. A language you turn off is hidden and not asked in reviews; its saved translations are kept.</p></div>
             <details class="dd" id="langDD"><summary><span id="langSum">English, German, Turkish</span></summary><div class="ddmenu" id="langToggles"></div></details>
             <button class="btn small" type="button" id="fillBtn" hidden>Fill in missing translations</button>
+          </div>
+          <div class="stack" id="shareBox" hidden style="gap:8px">
+            <div><b>Share the app</b><p class="hint">Each person you invite opens the same link and enters their own code. They get their own words, settings and notifications; your words stay yours. Translations use your API key, so each guest has a daily limit.</p></div>
+            <form class="row" id="invForm" autocomplete="off" style="gap:8px">
+              <input type="text" id="invName" class="grow" placeholder="Name (e.g. Ayşe)" maxlength="40" autocapitalize="words">
+              <button class="btn small" type="submit">Invite</button>
+            </form>
+            <div id="invList"></div>
+            <div class="srow">
+              <div class="grow"><b>Daily limit per guest</b><p class="hint">Translations each guest can make a day.</p></div>
+              <input type="number" id="guestLimit" min="0" max="1000" step="5" inputmode="numeric" aria-label="Daily limit per guest">
+            </div>
           </div>
           <div class="srow">
             <div class="grow"><b>Reset progress</b><p class="hint">Every word goes back to new and is asked again today. No words are deleted.</p></div>
@@ -981,6 +1001,7 @@ main .wrap { padding-bottom: calc(104px + env(safe-area-inset-bottom, 0px)); }
       case 'not_granted': case 'sampling_disabled': case 'not_declared': case 'capability_disabled': case 'capability_removed':
         return 'Automatic translation is off here. You can fill in the fields yourself.';
       case 'rate_limited': return 'Too many requests. Wait a moment and try again.';
+      case 'daily_limit': return 'Today\'s translation limit is used up; it resets tomorrow. For now you can fill in the fields yourself.';
       case 'no_token': return 'Enter the access password to translate. For now you can fill in the fields yourself.';
       case 'unauthorized': return 'Wrong access password; fix it in Settings. You can fill in the fields yourself.';
       case 'setup': return 'APP_TOKEN is not set on the server (Cloudflare → Settings → Variables and Secrets).';
@@ -995,7 +1016,7 @@ main .wrap { padding-bottom: calc(104px + env(safe-area-inset-bottom, 0px)); }
     }
   }
   const HIDE_CODES = new Set(['not_granted', 'sampling_disabled', 'not_declared', 'capability_disabled', 'capability_removed']);
-  const MANUAL_CODES = new Set(['no_token', 'unauthorized', 'setup', 'no_api_key']);   // server not usable yet: let the user fill the fields
+  const MANUAL_CODES = new Set(['no_token', 'unauthorized', 'setup', 'no_api_key', 'daily_limit']);   // server not usable yet: let the user fill the fields
 
   function setBusy(on, label) {
     state.busy = on;
@@ -2010,8 +2031,9 @@ main .wrap { padding-bottom: calc(104px + env(safe-area-inset-bottom, 0px)); }
       return 'merged';
     } catch (err) { setSyncHint('Couldn\'t reach the backup: ' + apiCopy(err.code)); return 'error'; }
   }
+  // the old notebook's words are the owner's: a guest (or a phone opened from an invite link) never gets them
   async function maybeSeed() {
-    if (data.words.length || lsGet(SEED_KEY)) return;
+    if (data.words.length || lsGet(SEED_KEY) || role === 'guest' || pendingInvite) return;
     try {
       const r = await fetch('/seed.json', { cache: 'no-store' }); if (!r.ok) return;
       const s = await r.json();
@@ -2158,6 +2180,75 @@ main .wrap { padding-bottom: calc(104px + env(safe-area-inset-bottom, 0px)); }
   }
   $('#syncBtn').addEventListener('click', async () => { if (!getToken()) { showTokenCard(); return; } setSyncHint('Backing up…'); await pullFromServer(); await syncNow(); });
 
+  // ---------- invite codes ----------
+  // The owner (APP_TOKEN) can invite people from Settings. A guest connects with their code and gets their own
+  // notebook on the server. An invite link looks like /#invite=xxxx-xxxx-xxxx and fills the code in.
+  let role = lsGet('kd.role') || '', guestName = '';
+  let pendingInvite = '';
+  { const m = location.hash.match(/^#invite=([A-Za-z0-9-]{4,40})$/); if (m) { pendingInvite = m[1]; history.replaceState(null, '', location.pathname + '#ekle'); } }
+  async function setRole(me) {
+    if (!me || !me.role) return;
+    const was = role; role = me.role; guestName = me.name || ''; lsSet('kd.role', role);
+    if (role === 'guest' && was !== 'guest') await dropSeed();
+    $('#shareBox').hidden = role !== 'owner';
+    if (role === 'owner') loadInvites();
+  }
+  // a guest's phone may have imported the owner's old notebook before the code was entered: take those words off again
+  async function dropSeed() {
+    if (lsGet(SEED_KEY) !== '1') return;
+    try {
+      const r = await fetch('/seed.json', { cache: 'no-store' }); if (!r.ok) return;
+      const ids = new Set(((await r.json()).words || []).map((w) => w && w.id));
+      const before = data.words.length;
+      data.words = data.words.filter((w) => !ids.has(w.id));
+      if (data.words.length !== before) { data.days = {}; writeLocal(); emit('words'); emit('days'); }
+    } catch (e) {}
+  }
+  const inviteLink = (code) => location.origin + '/#invite=' + code;
+  const inviteText = (i) => 'Hi ' + i.name + '! Here is my vocabulary app, Word Notebook: ' + inviteLink(i.code) + '\nOn iPhone: open it in Safari, tap Share → Add to Home Screen, open it from the home screen and enter this invite code: ' + i.code;
+  let invites = [];
+  function renderInvites(r) {
+    invites = r.invites || [];
+    if (typeof r.limit === 'number' && document.activeElement !== $('#guestLimit')) $('#guestLimit').value = r.limit;
+    $('#invList').innerHTML = invites.length ? invites.map((i) => '<div class="invrow' + (i.revokedAt ? ' off' : '') + '" data-id="' + esc(i.id) + '">' +
+      '<div class="who"><b>' + esc(i.name) + '</b><code>' + esc(i.code) + '</code><p class="hint">' +
+      (i.revokedAt ? 'Revoked' : (i.seen ? 'Last used ' + esc(i.seen) + ' · ' + i.usedToday + ' / ' + r.limit + ' translations today' : 'Not used yet')) + '</p></div>' +
+      (i.revokedAt ? '' : '<button class="btn small" type="button" data-act="share">Share</button><button class="btn small danger" type="button" data-act="revoke">Revoke</button>') +
+      '</div>').join('') : '<p class="hint">No invites yet.</p>';
+  }
+  async function loadInvites() { try { renderInvites(await api('GET', '/api/invites')); } catch (e) {} }
+  async function shareInvite(i) {
+    const text = inviteText(i);
+    if (navigator.share) { try { await navigator.share({ title: 'Word Notebook', text }); return; } catch (e) { if (e && e.name === 'AbortError') return; } }
+    try { await navigator.clipboard.writeText(text); toast('Invite copied. Paste it into a message.'); } catch (e) { toast('Code: ' + i.code); }
+  }
+  $('#invForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const btn = $('#invForm button'); btn.disabled = true;
+    try {
+      const r = await api('POST', '/api/invites', { name: $('#invName').value.trim() });
+      $('#invName').value = ''; renderInvites(r); toast('Invite for ' + r.invite.name + ' created');
+      shareInvite(r.invite);
+    } catch (err) { toast('Couldn\'t create the invite: ' + apiCopy(err.code)); }
+    btn.disabled = false;
+  });
+  $('#invList').addEventListener('click', async (e) => {
+    const b = e.target.closest('button[data-act]'); if (!b) return;
+    const i = invites.find((x) => x.id === b.closest('.invrow').dataset.id); if (!i) return;
+    if (b.dataset.act === 'share') { shareInvite(i); return; }
+    if (!b.dataset.sure) { b.dataset.sure = '1'; b.textContent = 'Sure? Revoke'; setTimeout(() => { if (b.isConnected) { delete b.dataset.sure; b.textContent = 'Revoke'; } }, 4000); return; }
+    try { renderInvites(await api('DELETE', '/api/invites', { id: i.id })); toast(i.name + '\'s code no longer works.'); }
+    catch (err) { toast('Couldn\'t revoke: ' + apiCopy(err.code)); }
+  });
+  $('#guestLimit').addEventListener('change', async (e) => {
+    const n = Math.round(Number(e.target.value));
+    if (!Number.isFinite(n) || n < 0 || n > 1000) { toast('Pick a number from 0 to 1000.'); loadInvites(); return; }
+    try { renderInvites(await api('POST', '/api/invites/limit', { limit: n })); toast('Daily limit per guest: ' + n); }
+    catch (err) { toast('Couldn\'t save: ' + apiCopy(err.code)); loadInvites(); }
+  });
+  $('#shareBox').hidden = role !== 'owner';
+  window.addEventListener('hashchange', () => { if (location.hash === '#ayarlar' && role === 'owner' && getToken()) loadInvites(); });
+
   // ---------- access token ----------
   function apiCopy(code) {
     switch (code) {
@@ -2168,6 +2259,8 @@ main .wrap { padding-bottom: calc(104px + env(safe-area-inset-bottom, 0px)); }
       case 'bad_api_key': return 'the Anthropic key is invalid';
       case 'network': return 'no connection';
       case 'rate_limited': return 'too many requests';
+      case 'daily_limit': return 'today\'s translation limit is used up';
+      case 'owner_only': return 'only the owner can do this';
       default: return 'server error' + (code ? ' (' + code + ')' : '');
     }
   }
@@ -2176,7 +2269,7 @@ main .wrap { padding-bottom: calc(104px + env(safe-area-inset-bottom, 0px)); }
     if (location.hash !== '#ekle' && location.hash !== '') location.hash = '#ekle';
     $('#tokenInput').focus();
   }
-  function refreshTokenHint() { $('#tokenHint').textContent = getToken() ? 'Connected' : 'Not entered'; }
+  function refreshTokenHint() { $('#tokenHint').textContent = !getToken() ? 'Not entered' : role === 'guest' ? 'Connected with an invite code' + (guestName ? ' (' + guestName + ')' : '') : 'Connected'; }
   $('#tokenForm').addEventListener('submit', async (e) => {
     e.preventDefault();
     const t = $('#tokenInput').value.trim(); if (!t) return;
@@ -2185,8 +2278,8 @@ main .wrap { padding-bottom: calc(104px + env(safe-area-inset-bottom, 0px)); }
     try {
       const me = await api('GET', '/api/me');
       $('#tokenCard').hidden = true; $('#tokenInput').value = ''; $('#tokenMsg').textContent = '';
-      state.sampleOff = false; refreshTokenHint();
-      toast(me.anthropic ? 'Connected' : 'Connected. Translation also needs ANTHROPIC_API_KEY.');
+      state.sampleOff = false; await setRole(me); pendingInvite = ''; refreshTokenHint();
+      toast(me.role === 'guest' ? 'Welcome' + (me.name ? ', ' + me.name : '') + '! Your own notebook is ready.' : me.anthropic ? 'Connected' : 'Connected. Translation also needs ANTHROPIC_API_KEY.');
       await pullFromServer(); await maybeSeed(); refreshSettings(); backfillPos(); backfillFamily();
     } catch (err) {
       lsSet(TOKEN_KEY, prev); $('#tokenMsg').textContent = apiCopy(err.code).replace(/^./, (c) => c.toUpperCase()) + '.';
@@ -2332,7 +2425,7 @@ main .wrap { padding-bottom: calc(104px + env(safe-area-inset-bottom, 0px)); }
   // Updates: look for a new version on start and every time the app comes back to the foreground
   // (an installed iPhone app resumes instead of reloading). A new version applies itself right away
   // unless you're typing or in the middle of a review; then a "Reload" prompt stays until tapped.
-  const APP_VERSION = 'kd-v35';
+  const APP_VERSION = 'kd-v36';
   if ('serviceWorker' in navigator) {
     let reloading = false;
     const busy = () => { const a = document.activeElement; return rev.active || !!(a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && a.value); };
@@ -2359,8 +2452,12 @@ main .wrap { padding-bottom: calc(104px + env(safe-area-inset-bottom, 0px)); }
     renderStreak(); if (!$('#view-tekrar').hidden && !rev.active) renderReview();
   });
   (async () => {
-    if (!getToken()) { $('#tokenCard').hidden = false; await maybeSeed(); refreshSettings(); return; }
-    let me = null; try { me = await api('GET', '/api/me'); } catch (err) { if (err.code === 'unauthorized' || err.code === 'setup') showTokenCard(apiCopy(err.code).replace(/^./, (c) => c.toUpperCase()) + '.'); else setSyncHint(apiCopy(err.code)); }
+    if (!getToken()) {
+      $('#tokenCard').hidden = false;
+      if (pendingInvite) { $('#tokenInput').value = pendingInvite; $('#tokenMsg').textContent = 'Your invite code is filled in. Tap Connect.'; }
+      await maybeSeed(); refreshSettings(); return;
+    }
+    let me = null; try { me = await api('GET', '/api/me'); await setRole(me); } catch (err) { if (err.code === 'unauthorized' || err.code === 'setup') showTokenCard(apiCopy(err.code).replace(/^./, (c) => c.toUpperCase()) + '.'); else setSyncHint(apiCopy(err.code)); }
     await pullFromServer(); await maybeSeed(); refreshSettings(me); backfillPos(); backfillFamily();
   })();
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && getToken() && Date.now() - lastPull > 60000) pullFromServer(); });
