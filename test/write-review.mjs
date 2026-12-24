@@ -13,6 +13,7 @@ await p.waitForSelector('#writeBox input');
 const front = await p.textContent('.rcard .big'); console.log('front:', front);
 const langs = await p.$$eval('#writeBox input', (xs) => xs.map((x) => x.dataset.l)); console.log('asks:', langs);
 assert.equal(await p.$$eval('.mic, [aria-label="Say it"]', (xs) => xs.length), 0, 'no mic button in the review');
+assert.equal(await p.locator('.rcard .sub', { hasText: /Type its meanings|Type the other translations/ }).count(), 0, 'no "Type its meanings" line above the boxes (v39)');
 await p.screenshot({ path: 'test/out/write-1.png' });
 // card 1 (ta'n): en right with a typo-free alternative, de wrong, tr blank -> Didn't know suggested
 await p.fill('#writeBox input[data-l="en"]', 'Reproach');

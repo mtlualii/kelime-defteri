@@ -1550,7 +1550,7 @@ main .wrap { padding-bottom: calc(104px + env(safe-area-inset-bottom, 0px)); }
       '<div class="bar"><i style="width:' + progress + '%"></i></div>' +
       '<div class="card rcard">' +
         '<div class="front"><span class="' + chipCls(f.lang) + '">' + esc(chipTxt(f.lang)) + '</span><div class="line"><p class="big' + (f.lang === 'de' ? (f.lang === w.lang ? wordArt(w) : artCls(f.text)) : '') + '">' + esc(f.text) + '</p>' + spkHTML(f.text, f.lang) + '</div>' + '<div class="posline">' + reviewDayTag(w) + posTag(w) + '</div>' +
-          (rev.revealed ? '' : '<span class="sub">' + (quiz === 'type' ? 'Type the word' : quiz === 'choice' ? 'Pick the right meaning' : (f.lang === w.lang ? 'Type its meanings' : 'Type the other translations')) + '</span>') + '</div>';
+          (rev.revealed || (quiz !== 'type' && quiz !== 'choice') ? '' : '<span class="sub">' + (quiz === 'type' ? 'Type the word' : 'Pick the right meaning') + '</span>') + '</div>';   // typing the meanings: the language boxes say it, no extra line (Ali, v39)
 
     if (!rev.revealed) {
       if (quiz === 'choice') {
