@@ -61,8 +61,9 @@ function answerFor0(prompt) {
   }
   if (/JSON array/i.test(prompt) || /"input"/.test(prompt) && /array/i.test(prompt)) {
     // bulk: echo each listed term as an English word
+    const ja = prompt.match(/Input words or phrases \(JSON array\): (\[.*\])/);
     const m = prompt.match(/\n- (.+)/g) || [];
-    const terms = m.map((s) => s.replace(/^\n- /, '').trim());
+    const terms = ja ? JSON.parse(ja[1]) : m.map((s) => s.replace(/^\n- /, '').trim());
     return terms.map((t) => ({ input: t, lang: 'en', langName: 'İngilizce', source: '', en: t, de: 'der Test', tr: 'deneme', plural: '', pos: 'noun', note: '', example: { en: `${t} example.`, de: 'Beispiel.', tr: 'Örnek.' } }));
   }
   if (/example sentence/i.test(prompt) && !/"lang"/.test(prompt)) {
