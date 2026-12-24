@@ -25,7 +25,7 @@ export function arabicAutoWords(words) {
 }
 
 // Same rule as the app (public/index.html): the hint is in the word's own language so it does not give the answer away.
-export const SENSE_RULE = 'written in the word\'s OWN language (the language of "lang", never English or another target language unless the word itself is in it), 2 to 6 words, like a short gloss in a monolingual dictionary that tells the meanings apart. It must not contain the word itself or any of its translations, so it does not give the answer away. E.g. English leave: to go away from; German verlassen: weggehen von; Turkish yüz: insanın yüzü';
+export const SENSE_RULE = 'written in the word\'s OWN language (the language of "lang", never English or another target language unless the word itself is in it), 2 to 6 words, like a short gloss in a monolingual dictionary that tells the meanings apart. It must not contain the word itself or any of its translations, so it does not give the answer away. It states the word\'s own general meaning on its own, the way a dictionary would, and never borrows words or a situation from the example sentence or from another word it is used with (e.g. for German zurücklassen write an einem Ort lassen, not a phrase about the example). E.g. English leave: to go away from; German verlassen: weggehen von; Turkish yüz: insanın yüzü';
 
 const fieldsFor = (langs) => [
   '"lang": "two-letter ISO 639-1 code of the word\'s language, e.g. en, de, ar",',
@@ -65,7 +65,7 @@ export function autoDoc(r, words, today, nowISO, langs, seed) {
   return {
     id: 'auto-' + today + '-' + Math.random().toString(36).slice(2, 8),
     term, lang, langName: str(r.langName), typed: term, source,
-    ...vals, plural: str(r.plural), pos: str(r.pos) || 'other', sense: str(r.sense), senseNative: true, posChecked: true,
+    ...vals, plural: str(r.plural), pos: str(r.pos) || 'other', sense: str(r.sense), senseNative: true, senseV: 2, posChecked: true,
     note: [why && ('Word of the day' + (seed ? ' (from \u201c' + str(seed.term || seed.typed) + '\u201d)' : '') + ': ' + why), str(r.note)].filter(Boolean).join(' · '),
     example: Object.fromEntries(langs.map((l) => [l, str(ex[l])])),
     createdAt: nowISO, updatedAt: nowISO,

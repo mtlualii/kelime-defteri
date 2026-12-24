@@ -990,7 +990,7 @@ main .wrap { padding-bottom: calc(104px + env(safe-area-inset-bottom, 0px)); }
   ].join('\n'); }
   // The meaning hint sits next to the word on the review card, so it must not give the answer away:
   // it is written in the word's own language, like a monolingual dictionary, never as a translation.
-  const SENSE_RULE = 'written in the word\'s OWN language (the source language, never English or another target language unless the word itself is in it), 2 to 6 words, like a short gloss in a monolingual dictionary that tells the meanings apart. It must not contain the word itself or any of its translations, so it does not give the answer away. E.g. English leave: to go away from; German verlassen: weggehen von; Turkish yüz: insanın yüzü; for a language with another script (Arabic, Persian, Russian...) write it in that language in Latin letters, e.g. Arabic ʿayn: ʿuḍw al-baṣar';
+  const SENSE_RULE = 'written in the word\'s OWN language (the source language, never English or another target language unless the word itself is in it), 2 to 6 words, like a short gloss in a monolingual dictionary that tells the meanings apart. It must not contain the word itself or any of its translations, so it does not give the answer away. It states the word\'s own general meaning on its own, the way a dictionary would, and never borrows words or a situation from the example sentence or from another word it is used with (e.g. for German zurücklassen write an einem Ort lassen, not a phrase about the example). E.g. English leave: to go away from; German verlassen: weggehen von; Turkish yüz: insanın yüzü; for a language with another script (Arabic, Persian, Russian...) write it in that language in Latin letters, e.g. Arabic ʿayn: ʿuḍw al-baṣar';
   const INTRO = 'You are a precise multilingual dictionary for a language learner. Write notes and explanations in English.';
   const RULES_ = () => 'Target languages: ' + LANGS.join(', ') + '. Rules: every target language field must always be filled, whatever the source language (also the source language itself, in dictionary form). If the input has several meanings, use the most common everyday one. Every example sentence must contain the word itself in that language (its translation there, an inflected form is fine) in the chosen meaning, e.g. a Turkish sentence for tütmek must use tütmek/tüten, not only duman. Use natural, modern wording.';
 
@@ -1054,7 +1054,12 @@ main .wrap { padding-bottom: calc(104px + env(safe-area-inset-bottom, 0px)); }
     if (!state.sample || state.sampleOff) { openManual(term); return; }
     setBusy(true);
     try {
-      const r = await state.sample.json(prompt(term, state.lang, pinned), { modelTier: 'quick' });
+      let r = await state.sample.json(prompt(term, state.lang, pinned), { modelTier: 'quick' });
+      // the model sometimes writes one language's word into another's field (kaldıraç → EN "Hebel"): ask once more
+      const same = sameLangs(r);
+      if (same) {
+        try { const again = await state.sample.json(prompt(term, state.lang, pinned) + '\n\n' + sameNote(same, r), { modelTier: 'quick' }); if (again && typeof again === 'object' && !sameLangs(again)) r = again; } catch (e) {}
+      }
       applyResult(term, r);
     } catch (err) {
       const code = err && err.code;
@@ -1106,6 +1111,19 @@ main .wrap { padding-bottom: calc(104px + env(safe-area-inset-bottom, 0px)); }
       example: Object.fromEntries(LANGS.map((l) => [l, str(ex[l])])),
     };
   }
+
+  // Two target languages with the same word (articles ignored), e.g. EN "Hebel" and DE "der Hebel": [l1, l2] or null.
+  // Words that really are the same (Hotel, Taxi) cost one extra request and keep the second answer's fields.
+  const bareWord = (v) => str(v).toLowerCase().replace(/^(der|die|das|the|to|a|an)\s+/, '').trim();
+  function sameLangs(r) {
+    if (!r || typeof r !== 'object') return null;
+    for (let i = 0; i < LANGS.length; i++) for (let j = i + 1; j < LANGS.length; j++) {
+      const a = bareWord(r[LANGS[i]]), b = bareWord(r[LANGS[j]]);
+      if (a && a === b) return [LANGS[i], LANGS[j]];
+    }
+    return null;
+  }
+  const sameNote = ([a, b], r) => 'Check: a previous answer gave the same word "' + str(r[b]) + '" for ' + LANG_EN[a].split(' (')[0] + ' (' + a + ') and ' + LANG_EN[b].split(' (')[0] + ' (' + b + '). Each field must be the word in ITS OWN language. Keep them identical only if the word really is spelled the same in both languages.';
 
   function applyResult(typed, r) {
     if (!r || typeof r !== 'object') throw { code: 'invalid_json' };
@@ -1175,7 +1193,7 @@ main .wrap { padding-bottom: calc(104px + env(safe-area-inset-bottom, 0px)); }
     return {
       term: target ? vals[d.lang] : source, lang: d.lang, langName: d.langName || '', typed: d.typed, source: target ? '' : source,
       ...Object.fromEntries(LANGS.map((l) => [l, vals[l] || ''])),
-      plural: vals.plural || '', pos: d.pos, sense: d.sense || '', senseNative: true, posChecked: true, note: vals.note || '',
+      plural: vals.plural || '', pos: d.pos, sense: d.sense || '', senseNative: true, senseV: SENSE_V, posChecked: true, note: vals.note || '',
       example: Object.fromEntries(LANGS.map((l) => [l, (vals.ex || {})[l] || ''])),
       createdAt: new Date().toISOString(),
       // spaced-repetition state: a new word is due today
@@ -1293,11 +1311,14 @@ main .wrap { padding-bottom: calc(104px + env(safe-area-inset-bottom, 0px)); }
 
   // ---------- review (Tekrar) ----------
   // what the card asks: the word itself, or (in "meaning" mode) its Turkish side
-  // which review this is: the gap (in days) since the last review, i.e. the ladder step the word is on
+  // which review this is, by count, not by date (Ali, 2026-12-24): the 1st review is "Day 1", the 2nd "Day 3", then 7, 15, 30…
+  // (the ladder step for the number of reviews passed in a row). A miss starts the count over.
   function reviewDay(w) {
-    if (!w.reps && !w.lapses && !w.lastReview) return { text: 'First review', title: 'New word, first time asked' };
-    if (!w.interval) return { text: 'Day 1 review · restarted', title: 'You missed it last time, so it started over' };
-    return { text: 'Day ' + w.interval + ' review', title: 'Steps: ' + LADDER.join(', ') + ' days' };
+    const n = Math.max(0, w.reps || 0);
+    const step = LADDER[Math.min(n, LADDER.length - 1)];
+    const title = 'Review ' + (n + 1) + ' · steps: ' + LADDER.join(', ') + ' days';
+    if (!n && w.lapses && w.lastReview) return { text: 'Day 1 review · restarted', title: 'You missed it last time, so it started over' };
+    return { text: 'Day ' + step + ' review', title };
   }
   const reviewDayTag = (w) => { const d = reviewDay(w); return '<span class="daytag"' + (d.title ? ' title="' + esc(d.title) + '"' : '') + '>' + esc(d.text) + '</span>'; };
   function frontOf(w) {
@@ -1714,7 +1735,7 @@ main .wrap { padding-bottom: calc(104px + env(safe-area-inset-bottom, 0px)); }
     const get = (k) => { const el = card.querySelector('[data-k="' + k + '"]'); return el ? el.value.trim() : ''; };
     const patch = { note: get('note'), example: Object.assign({}, w.example || {}) };
     if (card.querySelector('[data-k="pl"]')) patch.plural = get('pl');
-    if (card.querySelector('[data-k="pos"]')) { patch.pos = get('pos') || 'other'; patch.sense = get('sense'); patch.senseNative = true; patch.posChecked = true; }
+    if (card.querySelector('[data-k="pos"]')) { patch.pos = get('pos') || 'other'; patch.sense = get('sense'); patch.senseNative = true; patch.senseV = SENSE_V; patch.posChecked = true; }
     LANGS.forEach((l) => { patch[l] = get(l); patch.example[l] = get('ex-' + l); });
     if (isTarget(w.lang)) patch.term = patch[w.lang] || w.term;
     else { patch.source = get('src') || w.term; patch.term = patch.source; }
@@ -2121,7 +2142,7 @@ main .wrap { padding-bottom: calc(104px + env(safe-area-inset-bottom, 0px)); }
         const arr = await state.sample.json(posPrompt(batch), { modelTier: 'quick', cache: false });
         for (const r of (Array.isArray(arr) ? arr : [])) {
           const w = r && wordById(r.id); if (!w || w.posChecked) continue;
-          const patch = { posChecked: true, sense: str(r.sense), senseNative: true };
+          const patch = { posChecked: true, sense: str(r.sense), senseNative: true, senseV: SENSE_V };
           if (POS_TR.hasOwnProperty(r.pos) && !POS_TR[w.pos]) patch.pos = r.pos;
           else if (!w.pos) patch.pos = 'other';
           if (r.newExample && typeof r.newExample === 'object' && LANGS.every((l) => str(r.newExample[l]))) patch.example = Object.assign({}, w.example || {}, Object.fromEntries(LANGS.map((l) => [l, str(r.newExample[l])])));
@@ -2132,17 +2153,20 @@ main .wrap { padding-bottom: calc(104px + env(safe-area-inset-bottom, 0px)); }
     posBusy = false;
     backfillSense();
   }
-  // Hints written before v23 were in English, which gave the answer away: rewrite them once in the word's own language.
+  // Saved hints are checked once against the current rules (SENSE_V): v23 moved them into the word's own language,
+  // v38 (Ali, 2026-12-24): the word's general meaning, nothing taken from the example (slightly ≠ "move a little"),
+  // and no hint at all for a word with one common meaning.
+  const SENSE_V = 2;
   let senseBusy = false;
   function sensePrompt(batch) {
-    return [INTRO, 'Saved words with a meaning hint (JSON): ' + JSON.stringify(batch.map((w) => ({ id: w.id, word: w.term, lang: w.lang, hint: w.sense,
+    return [INTRO, 'Saved words with a meaning hint (JSON): ' + JSON.stringify(batch.map((w) => ({ id: w.id, word: w.term, lang: w.lang, pos: w.pos || null, hint: w.sense,
         translations: Object.fromEntries(LANGS.filter((l) => w[l]).map((l) => [l, w[l]])) }))),
-      'Each hint tells which meaning of the word is meant, but it may be written in the wrong language. Rewrite every hint for the same meaning, ' + SENSE_RULE + '. The word\'s language is its "lang". If a hint already follows these rules, return it unchanged.',
-      'Reply with ONLY one JSON array: [{"id": "...", "sense": "..."}], one object per word, same order.'].join('\n');
+      'Each hint should tell which common meaning of the word is meant (the one its translations show). Check every hint and rewrite it when needed: ' + SENSE_RULE + '. The word\'s language is its "lang". If the word has only ONE common meaning (e.g. English slightly), it needs no hint: give null. If a hint already follows these rules, return it unchanged.',
+      'Reply with ONLY one JSON array: [{"id": "...", "sense": "..." or null}], one object per word, same order.'].join('\n');
   }
   async function backfillSense() {
     if (senseBusy || !state.sample || state.sampleOff || !getToken()) return;
-    const todo = data.words.filter((w) => w.posChecked && w.sense && !w.senseNative && !data.deleted[w.id]);
+    const todo = data.words.filter((w) => w.posChecked && w.sense && (w.senseV || 0) < SENSE_V && !data.deleted[w.id]);
     if (!todo.length) return;
     senseBusy = true;
     try {
@@ -2150,8 +2174,8 @@ main .wrap { padding-bottom: calc(104px + env(safe-area-inset-bottom, 0px)); }
         const batch = todo.slice(i, i + BULK_MAX);
         const arr = await state.sample.json(sensePrompt(batch), { modelTier: 'quick', cache: false });
         for (const r of (Array.isArray(arr) ? arr : [])) {
-          const w = r && wordById(r.id); if (!w || w.senseNative || !str(r.sense)) continue;
-          await state.db.doc('words/' + w.id).update({ sense: str(r.sense), senseNative: true });
+          const w = r && wordById(r.id); if (!w || (w.senseV || 0) >= SENSE_V || !r || !('sense' in r)) continue;
+          await state.db.doc('words/' + w.id).update({ sense: str(r.sense), senseNative: true, senseV: SENSE_V });
         }
       }
     } catch (err) {}
@@ -2483,7 +2507,7 @@ main .wrap { padding-bottom: calc(104px + env(safe-area-inset-bottom, 0px)); }
   // Updates: look for a new version on start and every time the app comes back to the foreground
   // (an installed iPhone app resumes instead of reloading). A new version applies itself right away
   // unless you're typing or in the middle of a review; then a "Reload" prompt stays until tapped.
-  const APP_VERSION = 'kd-v37';
+  const APP_VERSION = 'kd-v39';
   if ('serviceWorker' in navigator) {
     let reloading = false;
     const busy = () => { const a = document.activeElement; return rev.active || !!(a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && a.value); };
