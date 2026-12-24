@@ -12,7 +12,7 @@ import Anthropic from '@anthropic-ai/sdk';
 import { buildPushPayload } from '@block65/webcrypto-web-push';
 import { todayIn, timeIn, remindDue, validTime, dueWords, reminderText, eveningWords, eveningText, EVENING_AT } from './remind.js';
 import { parseJSON, inboxTerms } from './util.js';
-import { mergeData, collocCandidates, collocPrompt, collocDoc, pairMissing, arabicAutoWords, ALL_LANGS, DEFAULT_LANGS } from './autoword.js';
+import { mergeData, collocCandidates, collocPrompt, collocDoc, pairMissing, arabicAutoWords, phraseCandidates, phraseFixPrompt, phraseFix, ALL_LANGS, DEFAULT_LANGS } from './autoword.js';
 
 const JSON_HEADERS = { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' };
 const json = (obj, status = 200) => new Response(JSON.stringify(obj), { status, headers: JSON_HEADERS });
@@ -79,7 +79,7 @@ export class Store extends DurableObject {
     return { syncedAt: rec.syncedAt, words: rec.words.length, serverOnly: rec.words.length - incoming.words.length };
   }
 
-  async wipe() { await this.ctx.storage.put('data', { words: [], days: {}, deleted: {}, syncedAt: new Date().toISOString() }); await this.ctx.storage.delete('collocDone'); }
+  async wipe() { await this.ctx.storage.put('data', { words: [], days: {}, deleted: {}, syncedAt: new Date().toISOString() }); await this.ctx.storage.delete('collocDone'); await this.ctx.storage.delete('phraseCheck'); }
 
   async getSettings() {
     const s = Object.assign({ remindAt: '08:35', evening: true, eveningAt: EVENING_AT, langs: DEFAULT_LANGS }, (await this.ctx.storage.get('settings')) || {});
@@ -171,6 +171,39 @@ export class Store extends DurableObject {
     console.log('ar-cleanup', JSON.stringify(rec));
     return rec;
   }
+
+  /**
+   * One-time check of the collocate cards saved before v40 (Ali, 2026-12-24): a card like "bulunmak" whose
+   * saved meanings only hold inside the phrase ("itirafta bulunmak" = make a confession) becomes the whole
+   * phrase, with whole-phrase translations. Review progress stays. Each card is asked about once
+   * (storage 'phraseCheck': id -> result); a model error leaves the cards for the next run.
+   */
+  async fixPhraseCards({ now = Date.now(), max = 30 } = {}) {
+    const checked = (await this.ctx.storage.get('phraseCheck')) || {};
+    const data = await this.getData();
+    const todo = phraseCandidates((data && data.words) || [], checked).slice(0, max);
+    if (!todo.length) return { fixed: [], checked: 0 };
+    const settings = await this.getSettings();
+    const answers = await callModel(this.env, phraseFixPrompt(todo, settings.langs));
+    const byId = new Map((Array.isArray(answers) ? answers : []).filter((a) => a && a.id).map((a) => [a.id, a]));
+    const at = new Date(now).toISOString();
+    const fresh = await this.getData();   // re-read: a sync may have landed while the model was thinking
+    const fixed = [];
+    fresh.words = (fresh.words || []).map((w) => {
+      const item = todo.find((x) => x.w.id === w.id);
+      if (!item) return w;
+      const patch = phraseFix(w, byId.get(w.id), settings.langs, at);
+      checked[w.id] = { at, from: w.term, to: patch ? patch.term : null };
+      if (!patch) return w;
+      fixed.push({ id: w.id, from: w.term, to: patch.term });
+      return Object.assign({}, w, patch);
+    });
+    if (fixed.length) { fresh.syncedAt = at; await this.ctx.storage.put('data', fresh); }
+    await this.ctx.storage.put('phraseCheck', checked);
+    if (fixed.length) console.log('phrase-fix', JSON.stringify(fixed));
+    return { fixed, checked: todo.length };
+  }
+  async getPhraseCheck() { return (await this.ctx.storage.get('phraseCheck')) || {}; }
 
   // ---------- invite codes (kept only in the owner's store, 'main') ----------
   // Each invite = one guest with their own store 'u:<id>' (own words, settings, notifications).
@@ -279,6 +312,7 @@ export class Store extends DurableObject {
   async tick({ now = Date.now(), reset = false } = {}) {
     try { await this.cleanArabicAuto({ now }); } catch (e) { console.error('ar-cleanup', e && e.message); }
     try { const c = await this.collocations({ now }); if (c.added.length) console.log('colloc', JSON.stringify(c)); } catch (e) { console.error('colloc', e && e.message); }
+    try { await this.fixPhraseCards({ now }); } catch (e) { console.error('phrase-fix', e && e.message); }
     const settings = await this.getSettings();
     const subs = await this.listSubs();
     const due = [];
@@ -537,6 +571,7 @@ async function api(req, env, url) {
     catch (e) { console.error('colloc error', e && e.message); return fail(502, 'upstream', 'Could not create collocations.'); }
   }
   if (path === '/api/ar-cleanup' && method === 'GET' && owner) return json({ cleanup: await s.getCleanup() });
+  if (path === '/api/phrase-check' && method === 'GET' && owner) return json({ checked: await s.getPhraseCheck() });
   if (path === '/api/subscribe' && method === 'POST') {
     const body = await readBody(req);
     const sub = body && body.subscription;

@@ -14,6 +14,7 @@ const UNIT = [
   'colloc-test',      // collocates at the 14-day step
   'arabic-test',      // auto-added words are never Arabic, level rules, cleanup
   'pair-test',        // collocate example sentences use both words together
+  'phrase-test',      // collocate that only means this inside the phrase (itirafta bulunmak) = phrase card; old cards fixed once
   'ladder-test',      // fixed review ladder 1, 3, 7, 15, 30, 60, 120, 365; miss restarts (replaced fsrs-test, v30)
 ];
 const APP = [
@@ -29,6 +30,7 @@ const APP = [
   'autoword-e2e',     // morning run adds no word of the day; reminder time once a day
   'colloc-e2e',       // collocate added at the 14-day step, linked by `from`
   'pair-e2e',         // collocate examples use both words; one retry when one is missing
+  'phrase-e2e',       // phrase-only collocates saved as the whole phrase; old cards rewritten once by the cron
   'ar-cleanup-e2e',   // one-time removal of auto-added Arabic words
   'pos-e2e',          // part of speech + sense notes, examples match the sense, backfill
   'family-e2e',       // word family (same-root words) on the review answer + list, backfill once, new + edited words
