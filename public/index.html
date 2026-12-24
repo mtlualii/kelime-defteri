@@ -130,6 +130,10 @@ body::before {
 .brand { white-space: nowrap; }
 .count { color: var(--muted); font-size: 14px; font-variant-numeric: tabular-nums; white-space: nowrap; text-align: right; display: grid; justify-items: end; line-height: 1.25; }
 .count .streak { color: var(--warn); font-weight: 600; font-size: 13px; }
+.art-der { color: #1d4ed8; } .art-die { color: #c0262d; } .art-das { color: #15803d; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .art-der { color: #7aa7ff; } :root:not([data-theme="light"]) .art-die { color: #ff7a7f; } :root:not([data-theme="light"]) .art-das { color: #5fd38a; } }
+:root[data-theme="dark"] .art-der { color: #7aa7ff; } :root[data-theme="dark"] .art-die { color: #ff7a7f; } :root[data-theme="dark"] .art-das { color: #5fd38a; }
+.steps { margin: 0; padding-left: 20px; display: grid; gap: 6px; }
 .tip { display: grid; gap: 6px; margin-top: 8px; padding: 10px 12px; border-radius: 12px; background: var(--warn-soft, #fff6e0); font-size: 14px; }
 .tip b { font-size: 13px; }
 .family { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 10px; margin-top: 8px; font-size: 14px; }
@@ -681,6 +685,20 @@ main .wrap { padding-bottom: calc(104px + env(safe-area-inset-bottom, 0px)); }
             <span class="grow"><b>Are you sure?</b> The review history of every word will be erased and all of them will be asked again today. This can't be undone.</span>
             <div class="btnrow tight"><button class="btn small" type="button" id="resetNo">Cancel</button><button class="btn small bad" type="button" id="resetYes">Yes, reset</button></div>
           </div>
+          <details class="fold" id="shareHelp">
+            <summary><b>Add words from other apps</b></summary>
+            <div class="stack" style="gap:8px">
+              <p class="hint">Select a word in Chrome, Safari, Kindle or WhatsApp, tap Share and pick “Add to Word Notebook”. It is translated and saved the next time you open this app. Set it up once with the Shortcuts app on your iPhone:</p>
+              <ol class="hint steps">
+                <li>Open <b>Shortcuts</b>, tap <b>+</b>, name it <b>Add to Word Notebook</b>.</li>
+                <li>Tap the <b>ⓘ</b> (details) and turn on <b>Show in Share Sheet</b>. Under “Share Sheet Types” keep only <b>Text</b>.</li>
+                <li>Set “If there's no input” to <b>Ask For → Text</b>, so you can also type a word.</li>
+                <li>Add the action <b>Get Contents of URL</b>. URL: the address below. Tap ▸: Method <b>POST</b>; Headers: add <b>Authorization</b> = <b>Bearer</b>, a space and your password (copy below); Request Body <b>JSON</b>: add field <b>text</b> = <b>Shortcut Input</b>.</li>
+                <li>Add <b>Get Dictionary Value</b>: Key <b>message</b>, then <b>Show Notification</b> with that value.</li>
+              </ol>
+              <div class="btnrow tight"><button class="btn small" type="button" id="copyInboxUrl">Copy address</button><button class="btn small" type="button" id="copyInboxAuth">Copy “Bearer password”</button></div>
+            </div>
+          </details>
           <details class="fold adv">
             <summary><b>Advanced</b></summary>
             <div class="stack">
@@ -737,6 +755,10 @@ main .wrap { padding-bottom: calc(104px + env(safe-area-inset-bottom, 0px)); }
   const POS_TR = { noun: 'noun', verb: 'verb', adjective: 'adjective', adverb: 'adverb', preposition: 'preposition', conjunction: 'conjunction', pronoun: 'pronoun', interjection: 'interjection', phrase: 'phrase', other: '' };
   const posOf = (w) => POS_TR[w && w.pos] || '';
   // small part-of-speech label shown right next to a word (verb, noun, adjective…)
+  // German article colors (Ali, 2026-12-24): der blue, die red, das green, on German nouns wherever the German form shows.
+  const artOf = (t) => { const m = /^\s*(der|die|das)\s+\S/i.exec(String(t || '')); return m ? m[1].toLowerCase() : ''; };
+  const artCls = (t) => { const a = artOf(t); return a ? ' art-' + a : ''; };
+  const wordArt = (w) => w && w.lang === 'de' ? artCls(w.de || w.term) : '';
   const posTag = (w) => (posOf(w) ? '<span class="postag">' + esc(posOf(w)) + '</span>' : '') + (w && w.sense ? '<span class="sense">' + esc(w.sense) + '</span>' : '');
   const TTS_LANG = { en: 'en-US', de: 'de-DE', tr: 'tr-TR', ar: 'ar-SA', fa: 'fa-IR', fr: 'fr-FR', es: 'es-ES', it: 'it-IT', ru: 'ru-RU', nl: 'nl-NL', pt: 'pt-BR', zh: 'zh-CN', hi: 'hi-IN', bn: 'bn-IN', id: 'id-ID' };
   // Review gaps (Ali's fixed ladder, v30): each "Knew it" moves the word one step up; it also buckets the list stages
@@ -1527,7 +1549,7 @@ main .wrap { padding-bottom: calc(104px + env(safe-area-inset-bottom, 0px)); }
     let html = (rev.evening ? '<p class="hint" style="text-align:center">🌙 Evening review · words not due today keep their schedule</p>' : '') + '<div class="rtop"><span>' + (rev.done + 1) + ' / ' + rev.total + (rev.missed ? ' · ' + rev.missed + ' missed' : '') + '</span><button class="btn small ghost" type="button" id="quitBtn">End</button></div>' +
       '<div class="bar"><i style="width:' + progress + '%"></i></div>' +
       '<div class="card rcard">' +
-        '<div class="front"><span class="' + chipCls(f.lang) + '">' + esc(chipTxt(f.lang)) + '</span><div class="line"><p class="big">' + esc(f.text) + '</p>' + spkHTML(f.text, f.lang) + '</div>' + '<div class="posline">' + reviewDayTag(w) + posTag(w) + '</div>' +
+        '<div class="front"><span class="' + chipCls(f.lang) + '">' + esc(chipTxt(f.lang)) + '</span><div class="line"><p class="big' + (f.lang === 'de' ? (f.lang === w.lang ? wordArt(w) : artCls(f.text)) : '') + '">' + esc(f.text) + '</p>' + spkHTML(f.text, f.lang) + '</div>' + '<div class="posline">' + reviewDayTag(w) + posTag(w) + '</div>' +
           (rev.revealed ? '' : '<span class="sub">' + (quiz === 'type' ? 'Type the word' : quiz === 'choice' ? 'Pick the right meaning' : (f.lang === w.lang ? 'Type its meanings' : 'Type the other translations')) + '</span>') + '</div>';
 
     if (!rev.revealed) {
@@ -1553,8 +1575,8 @@ main .wrap { padding-bottom: calc(104px + env(safe-area-inset-bottom, 0px)); }
       const marks = r && r.kind === 'write' ? Object.fromEntries(r.rows.map((x) => [x.lang, x])) : null;
       const rows = backOf(w).map((row) => {
         const m = marks && marks[row.lang];
-        if (!m) return '<div class="arow"><span class="' + chipCls(row.lang) + '">' + esc(chipTxt(row.lang)) + '</span><span>' + esc(row.text) + '</span>' + spkHTML(row.text, row.lang) + '</div>';
-        return '<div class="arow ' + (m.ok ? 'ok' : 'no') + '"><span class="' + chipCls(row.lang) + '">' + esc(chipTxt(row.lang)) + '</span><span>' + esc(row.text) +
+        if (!m) return '<div class="arow"><span class="' + chipCls(row.lang) + '">' + esc(chipTxt(row.lang)) + '</span><span class="' + (row.lang === 'de' ? (row.lang === w.lang ? wordArt(w) : artCls(row.text)).trim() : '') + '">' + esc(row.text) + '</span>' + spkHTML(row.text, row.lang) + '</div>';
+        return '<div class="arow ' + (m.ok ? 'ok' : 'no') + '"><span class="' + chipCls(row.lang) + '">' + esc(chipTxt(row.lang)) + '</span><span class="' + (row.lang === 'de' ? (row.lang === w.lang ? wordArt(w) : artCls(row.text)).trim() : '') + '">' + esc(row.text) +
           '<span class="you">' + (m.ok ? '✓ ' : '✗ ') + (m.typed ? 'you typed: ' + esc(m.typed) : 'left empty') + (m.note ? ' · ' + esc(m.note) : '') + '</span></span>' + spkHTML(row.text, row.lang) + '</div>';
       }).join('');
       const exs = LANGS.filter((l) => w.example && w.example[l]).map((l) => '<div class="exline" data-lg="' + l + '"><span class="chip ' + l + '">' + l.toUpperCase() + '</span><span>' + esc(w.example[l]) + '</span>' + spkHTML(w.example[l], l) + '</div>').join('');
@@ -1665,7 +1687,7 @@ main .wrap { padding-bottom: calc(104px + env(safe-area-inset-bottom, 0px)); }
 
   function wordHTML(w) {
     const others = LANGS.filter((l) => l !== w.lang && w[l]).map((l) =>
-      '<span data-lg="' + l + '"><span class="chip ' + l + '">' + l.toUpperCase() + '</span>' + esc(w[l]) + '</span>').join('');
+      '<span data-lg="' + l + '"><span class="chip ' + l + '">' + l.toUpperCase() + '</span>' + (l === 'de' && artOf(w[l]) ? '<span class="' + artCls(w[l]).trim() + '">' + esc(w[l]) + '</span>' : esc(w[l])) + '</span>').join('');
     const exs = LANGS.filter((l) => w.example && w.example[l]).map((l) =>
       '<div class="exline" data-lg="' + l + '"><span class="chip ' + l + '">' + l.toUpperCase() + '</span><span>' + esc(w.example[l]) + '</span>' + spkHTML(w.example[l], l) + '</div>').join('');
     const meta = [];
@@ -1675,7 +1697,7 @@ main .wrap { padding-bottom: calc(104px + env(safe-area-inset-bottom, 0px)); }
     if (w.reps || w.lapses) meta.push('Known ' + (w.reps || 0) + (w.reps === 1 ? ' time' : ' times') + (w.lapses ? ', missed ' + w.lapses + (w.lapses === 1 ? ' time' : ' times') : ''));
     if (w.createdAt) meta.push((w.link === 'colloc' ? 'Added as a word that goes with it: ' : w.auto ? 'Added as word of the day: ' : 'Added: ') + fmtDate(w.createdAt));
     return '<article class="word" data-lang="' + (isTarget(w.lang) ? w.lang : 'xx') + '" data-id="' + esc(w.id) + '" tabindex="0">' +
-      '<div class="top"><span class="' + chipCls(w.lang) + '">' + esc(chipTxt(w.lang)) + '</span><span class="term">' + esc(w.term) + posTag(w) + (w.link === 'colloc' ? ' <span class="autob" title="Goes with a word you know">🔗</span>' : w.auto ? ' <span class="autob" title="Word of the day">✨</span>' : '') + '</span>' + spkHTML(w.term, w.lang) + dueLabel(w) + '</div>' +
+      '<div class="top"><span class="' + chipCls(w.lang) + '">' + esc(chipTxt(w.lang)) + '</span><span class="term' + wordArt(w) + '">' + esc(w.term) + posTag(w) + (w.link === 'colloc' ? ' <span class="autob" title="Goes with a word you know">🔗</span>' : w.auto ? ' <span class="autob" title="Word of the day">✨</span>' : '') + '</span>' + spkHTML(w.term, w.lang) + dueLabel(w) + '</div>' +
       (others ? '<div class="others">' + others + '</div>' : '') +
       '<div class="more">' +
         (exs ? '<div class="stack" style="gap:6px">' + exs + '</div>' : '') +
@@ -2039,16 +2061,49 @@ main .wrap { padding-bottom: calc(104px + env(safe-area-inset-bottom, 0px)); }
     });
     return changed;
   }
+  // Words shared from other apps (iOS Shortcut → /api/inbox): translate them in one go, save them, then clear the inbox.
+  let inboxBusy = false;
+  async function pullInbox() {
+    if (inboxBusy || !getToken()) return;
+    inboxBusy = true;
+    try {
+      const box = ((await api('GET', '/api/inbox')) || {}).inbox || [];
+      if (!box.length) return;
+      const done = [], names = [];
+      const fresh = box.filter((it) => { const dup = allWords().some((w) => norm(w.term) === norm(it.term) || norm(w.typed) === norm(it.term) || LANGS.some((l) => norm(w[l]) === norm(it.term))); if (dup) done.push(it.id); return !dup; });
+      if (fresh.length) {
+        if (!state.sample || state.sampleOff) return;   // no translation now: keep them for next time
+        const terms = fresh.map((it) => it.term);
+        const arr = await state.sample.json(bulkPrompt(terms, 'auto'), { modelTier: 'quick' });
+        if (!Array.isArray(arr)) return;
+        for (const [i, it] of fresh.entries()) {
+          const r = arr.find((x) => x && typeof x === 'object' && norm(x.input) === norm(it.term)) || arr[i];
+          if (!r || typeof r !== 'object') continue;
+          const d = parseEntry(it.term, r);
+          const vals = { plural: d.plural, note: d.note, ex: d.example || {} };
+          LANGS.forEach((l) => { vals[l] = d[l]; });
+          if (isTarget(d.lang) && !vals[d.lang]) vals[d.lang] = d.typed;
+          const doc = buildDoc(d, vals, isTarget(d.lang) ? '' : (d.source || d.typed));
+          doc.shared = true;
+          await persistNew(doc); done.push(it.id); names.push(doc.term);
+        }
+        if (names.length) { bumpDay({ added: names.length }); backfillFamily(); }
+      }
+      if (done.length) await api('DELETE', '/api/inbox', { ids: done });
+      if (names.length) toast('Added from Share: ' + names.join(', '));
+    } catch (err) { console.warn('inbox', err && (err.code || err.message || err)); } finally { inboxBusy = false; }
+  }
   async function pullFromServer() {
     if (!getToken()) return 'no_token';
     try {
       const r = await api('GET', '/api/sync'); lastPull = Date.now();
       const remote = r && r.data;
-      if (!remote) { if (data.words.length) scheduleSync(); return 'empty'; }
+      if (!remote) { if (data.words.length) scheduleSync(); setTimeout(pullInbox, 0); return 'empty'; }
       const changed = merge(remote);
       if (changed) { writeLocal(); emit('words'); emit('days'); }
       setSyncHint('Backup · ' + fmtTime(remote.syncedAt) + ' · ' + (remote.words || []).length + ' words');
       scheduleSync();
+      setTimeout(pullInbox, 0);
       return 'merged';
     } catch (err) { setSyncHint('Couldn\'t reach the backup: ' + apiCopy(err.code)); return 'error'; }
   }
@@ -2202,6 +2257,9 @@ main .wrap { padding-bottom: calc(104px + env(safe-area-inset-bottom, 0px)); }
     familyBusy = false;
     if (familyAgain) backfillFamily();
   }
+  const copyText = async (text, ok) => { try { await navigator.clipboard.writeText(text); toast(ok); } catch (e) { toast(text); } };
+  $('#copyInboxUrl').addEventListener('click', () => copyText(location.origin + '/api/inbox', 'Address copied. Paste it as the URL.'));
+  $('#copyInboxAuth').addEventListener('click', () => { if (!getToken()) { showTokenCard(); return; } copyText('Bearer ' + getToken(), 'Copied. Paste it as the Authorization value.'); });
   $('#syncBtn').addEventListener('click', async () => { if (!getToken()) { showTokenCard(); return; } setSyncHint('Backing up…'); await pullFromServer(); await syncNow(); });
 
   // ---------- invite codes ----------
@@ -2449,7 +2507,7 @@ main .wrap { padding-bottom: calc(104px + env(safe-area-inset-bottom, 0px)); }
   // Updates: look for a new version on start and every time the app comes back to the foreground
   // (an installed iPhone app resumes instead of reloading). A new version applies itself right away
   // unless you're typing or in the middle of a review; then a "Reload" prompt stays until tapped.
-  const APP_VERSION = 'kd-v38';
+  const APP_VERSION = 'kd-v39';
   if ('serviceWorker' in navigator) {
     let reloading = false;
     const busy = () => { const a = document.activeElement; return rev.active || !!(a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && a.value); };

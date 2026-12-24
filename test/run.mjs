@@ -24,6 +24,7 @@ const APP = [
   'leech-badge-e2e',  // tricky words (4 misses) get a memory tip; due count on the app icon
   'review-day-test',  // review card shows "Day N review" next to the word
   'ladder-e2e',       // ladder in the real review: button + saved gap, miss restarts, 5 misses then 3 days, old FSRS words (replaced fsrs-e2e, v30)
+  'inbox-art-e2e',    // share sheet inbox (iOS Shortcut) + German article colors
   'evening-e2e',      // evening review push (own time, on/off, once a day) + #aksam practice round
   'autoword-e2e',     // morning run adds no word of the day; reminder time once a day
   'colloc-e2e',       // collocate added at the 14-day step, linked by `from`

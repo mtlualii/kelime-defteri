@@ -11,7 +11,7 @@ import { DurableObject } from 'cloudflare:workers';
 import Anthropic from '@anthropic-ai/sdk';
 import { buildPushPayload } from '@block65/webcrypto-web-push';
 import { todayIn, timeIn, remindDue, validTime, dueWords, reminderText, eveningWords, eveningText, EVENING_AT } from './remind.js';
-import { parseJSON } from './util.js';
+import { parseJSON, inboxTerms } from './util.js';
 import { mergeData, collocCandidates, collocPrompt, collocDoc, pairMissing, arabicAutoWords, ALL_LANGS, DEFAULT_LANGS } from './autoword.js';
 
 const JSON_HEADERS = { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' };
@@ -45,6 +45,27 @@ const normCode = (c) => String(c || '').toLowerCase().replace(/[^a-z0-9]/g, '');
 
 export class Store extends DurableObject {
   async getData() { return (await this.ctx.storage.get('data')) || null; }
+
+  // Inbox: words shared from other apps (iOS Shortcut). The app translates and saves them when it opens.
+  async getInbox() { return (await this.ctx.storage.get('inbox')) || []; }
+  async addInbox(terms) {
+    const box = await this.getInbox();
+    const now = new Date().toISOString();
+    const added = [];
+    for (const term of terms) {
+      if (box.some((x) => x.term.toLowerCase() === term.toLowerCase())) continue;
+      const item = { id: 'in-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7), term, at: now };
+      box.push(item); added.push(item);
+    }
+    await this.ctx.storage.put('inbox', box.slice(-50));
+    return { added, waiting: Math.min(box.length, 50) };
+  }
+  async clearInbox(ids) {
+    const drop = new Set(Array.isArray(ids) ? ids : []);
+    const box = (await this.getInbox()).filter((x) => !drop.has(x.id));
+    await this.ctx.storage.put('inbox', box);
+    return box;
+  }
 
   async putData(data) {
     const incoming = {
@@ -479,6 +500,18 @@ async function api(req, env, url) {
     }
     return fail(404, 'not_found', 'No such endpoint');
   }
+  // Inbox for the iOS Shortcut: POST {text} (or plain text) adds shared words; the app GETs them, saves them and DELETEs {ids}.
+  if (path === '/api/inbox' && method === 'POST') {
+    const raw = await req.text();
+    let text = raw; try { const j = JSON.parse(raw); if (j && typeof j === 'object') text = j.text ?? j.word ?? ''; } catch (e) {}
+    const terms = inboxTerms(typeof text === 'string' ? text : '');
+    if (!terms.length) return fail(400, 'no_word', 'No word found. Select a word or a short phrase and share it again.');
+    const r = await s.addInbox(terms);
+    const names = terms.join(', ');
+    return json({ ok: true, terms, waiting: r.waiting, message: 'Added to Word Notebook: ' + names + '. It is translated when you open the app.' });
+  }
+  if (path === '/api/inbox' && method === 'GET') return json({ inbox: await s.getInbox() });
+  if (path === '/api/inbox' && method === 'DELETE') { const body = await readBody(req); return json({ inbox: await s.clearInbox(body && body.ids) }); }
   if (path === '/api/sync' && method === 'GET') return json({ data: await s.getData() });
   if (path === '/api/sync' && method === 'POST') {
     const body = await readBody(req);
