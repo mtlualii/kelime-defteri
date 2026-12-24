@@ -102,6 +102,7 @@ export function collocPrompt(words, langs, source, retry) {
     'Give its strongest collocate: the ONE verb, adjective or adverb that is most commonly and most naturally used together with it in everyday ' + (LANG_EN[out] ? langNameOf(out) : 'use') + '.',
     'Pick whichever of the three is the most frequent and most sensible partner for this particular word (e.g. Entscheidung → treffen, decision → make, Regen → stark, sprechen → fließend).',
     'Use ' + (ar ? langNameOf(out) + ' (' + out + ')' : 'the same language as that word (' + str(source.lang) + ')') + '. Give the collocate on its own in dictionary form, not the whole phrase.',
+    ALONE_RULE,
     LEVEL_RULE,
     '',
     'These words are already saved, so do not pick any of them, a form of one, or a translation of one; if the strongest collocate is already saved, give the next strongest:',
@@ -110,11 +111,29 @@ export function collocPrompt(words, langs, source, retry) {
     'Reply with ONLY one JSON object and no other text, with exactly these keys:',
     '{' + fieldsFor(langs)
       .replace('how this word relates to the learner\'s words', 'the typical phrase with both words, in the word\'s language, e.g. eine Entscheidung treffen')
-      .replace(/"example": \{.*\}$/m, () => '"example": {' + langs.map((l, i) => '"' + l + '": "' + (i ? 'the same sentence in ' + langNameOf(l) + ', with both the ' + langNameOf(l) + ' collocate and ' + partnerIn(source, l) : 'one natural ' + langNameOf(l) + ' sentence that uses BOTH the collocate and ' + partnerIn(source, l) + ' together, as they are typically combined') + '"').join(', ') + '}') + '}',
+      .replace(/"example": \{.*\}$/m, () => '"example": {' + langs.map((l, i) => '"' + l + '": "' + (i ? 'the same sentence in ' + langNameOf(l) + ', with both the ' + langNameOf(l) + ' collocate and ' + partnerIn(source, l) : 'one natural ' + langNameOf(l) + ' sentence that uses BOTH the collocate and ' + partnerIn(source, l) + ' together, as they are typically combined') + '"').join(', ') + '},\n' + aloneFields(langs, out)) + '}',
     '',
     'Target languages: ' + langs.join(', ') + '. Rules: every target language field must be filled. Every example sentence must contain the collocate itself in that language (its translation there, an inflected form is fine) AND the learner\'s word in that language (' + langs.map((l) => l + ': ' + (str(source[l]) || str(source.term || source.typed))).join('; ') + '), in the same sentence, so the two words are learned together. Use natural, modern wording.',
     ...(retry && retry.length ? ['Your last answer missed the learner\'s word in the ' + retry.map(langNameOf).join(', ') + ' sentence. Put both words in every sentence this time.'] : []),
   ].join('\n');
+}
+
+// Ali, 2026-12-24: "bulunmak" saved with the meanings of "itirafta bulunmak" (make a confession) is wrong, bulunmak
+// alone is much more general. A collocate that only means this together with his word becomes a phrase card.
+const ALONE_RULE = 'Then check the collocate on its own: outside this phrase, is it normally understood with the meaning it has here, so that your translations are right for the collocate alone? If yes, "alone" is true (e.g. Regen \u2192 stark: stark means strong anyway; decision \u2192 make). If it only has this meaning together with the learner\'s word, "alone" is false: typically a light or support verb, e.g. Turkish itiraf \u2192 bulunmak (itirafta bulunmak = make a confession, but bulunmak alone means to be found / to be located) or German Entscheidung \u2192 treffen (treffen alone means to meet / to hit). Then the learner saves the whole phrase instead.';
+const PHRASE_KEY = (langs, out) => '"phrase": {' + langs.map((l) => '"' + l + '": "' + (l === out ? 'the whole phrase with both words in dictionary form, e.g. itirafta bulunmak' : 'the same whole phrase as it is said in ' + langNameOf(l) + ', e.g. ' + ({ de: 'ein Geständnis ablegen', en: 'make a confession', tr: 'itirafta bulunmak' }[l] || 'its natural equivalent')) + '"').join(', ') + '}';
+const aloneFields = (langs, out) => ' "alone": true | false,\n ' + PHRASE_KEY(langs, out) + ' (always filled, every language)';
+/** The phrase's values in every language, or null when the collocate keeps its meaning alone or a language is missing. */
+function phraseOf(r, langs) {
+  if (!r || r.alone !== false || !r.phrase || typeof r.phrase !== 'object') return null;
+  const v = Object.fromEntries(pickLangs(langs).map((l) => [l, str(r.phrase[l])]));
+  return Object.values(v).every(Boolean) ? v : null;
+}
+/** Fields that turn a collocate card into a card for the whole phrase (term + every translation). */
+function phrasePatch(w, vals, nowISO) {
+  const lang = str(w.lang).toLowerCase();
+  const term = vals[lang] || w.term;
+  return { term, typed: term, ...vals, plural: '', pos: 'phrase', sense: '', senseNative: true, senseV: 2, posChecked: true, family: [], familyChecked: true, familyV: 2, phrase: true, updatedAt: nowISO };
 }
 
 const partnerIn = (w, l) => (str(w[l]) ? '\u201c' + str(w[l]) + '\u201d' : 'the ' + langNameOf(l) + ' word for \u201c' + str(w.term || w.typed) + '\u201d');
@@ -141,14 +160,51 @@ export function pairMissing(example, langs, partner) {
 
 /** Turns the model's collocate JSON into a word doc linked to `source`. Null when unusable or a duplicate. */
 export function collocDoc(r, words, today, nowISO, langs, source) {
-  const d = autoDoc(r, words, today, nowISO, langs, null);
+  const whole = phraseOf(r, langs);
+  const d = autoDoc(whole ? Object.assign({}, r, whole) : r, words, today, nowISO, langs, null);
   if (!d) return null;
   const phrase = str(r.why);
   return Object.assign(d, {
     id: 'col-' + today + '-' + Math.random().toString(36).slice(2, 8),
     from: source.id, link: 'colloc',
-    note: ['Goes with \u201c' + str(source.term || source.typed) + '\u201d' + (phrase ? ': ' + phrase : ''), str(r.note)].filter(Boolean).join(' · '),
-  });
+    note: ['Goes with \u201c' + str(source.term || source.typed) + '\u201d' + (phrase && !whole ? ': ' + phrase : ''), str(r.note)].filter(Boolean).join(' · '),
+  }, whole ? phrasePatch(d, whole, nowISO) : { alone: true });
+}
+
+// ---------- one-time check of collocate cards saved before v40 (Ali, 2026-12-24: "bulunmak" → "itirafta bulunmak") ----------
+
+/** Collocate cards not checked yet (`checked` = ids already done), with the partner word each goes with. */
+export function phraseCandidates(words, checked = {}) {
+  const byId = new Map((words || []).filter((w) => w && w.id).map((w) => [w.id, w]));
+  return (words || []).filter((w) => w && w.id && w.link === 'colloc' && !w.phrase && !w.alone && !(checked && checked[w.id])).map((w) => {
+    const p = byId.get(w.from);
+    const partner = p ? str(p.term || p.typed) : ((str(w.note).match(/^Goes with \u201c([^\u201d]+)\u201d/) || [])[1] || '');
+    return { w, partner };
+  }).filter((x) => x.partner);
+}
+
+/** Prompt asking, for each saved collocate card, whether it only has its meaning inside the phrase. */
+export function phraseFixPrompt(items, langs) {
+  langs = pickLangs(langs);
+  const list = items.map(({ w, partner }) => ({ id: w.id, word: str(w.term), lang: str(w.lang), goesWith: partner, meanings: Object.fromEntries(langs.map((l) => [l, str(w[l])])), example: str((w.example || {})[w.lang] || '') }));
+  return [
+    'You are a precise multilingual dictionary for a language learner.',
+    'Each card below is a collocate the learner saved on its own: "word" was picked because it is typically used with "goesWith", and "meanings" are its translations as saved.',
+    'For each card decide: on its own, outside the phrase, is "word" normally understood with the meaning the saved translations give, so the card is right as a single word? If yes, "alone" is true (e.g. stark with Regen: stark means strong anyway).',
+    'If it only has that meaning together with "goesWith", "alone" is false: typically a light or support verb, e.g. Turkish bulunmak with itiraf (itirafta bulunmak = make a confession, but bulunmak alone means to be found / to be located) or German treffen with Entscheidung (treffen alone means to meet / to hit). Then give the whole phrase instead, in dictionary form, in every language: ' + langs.join(', ') + ' (e.g. tr: itirafta bulunmak, de: ein Geständnis ablegen, en: make a confession). The phrase in the card\'s own language must contain both words.',
+    '',
+    'Collocate cards (JSON): ' + JSON.stringify(list),
+    '',
+    'Reply with ONLY one JSON array: [{"id": "...", "alone": true | false, "phrase": {' + langs.map((l) => '"' + l + '": "..."').join(', ') + '} or null}], one object per card, same order.',
+  ].join('\n');
+}
+
+/** Patch for a saved collocate card from the model's answer, or null to keep it as it is. */
+export function phraseFix(w, ans, langs, nowISO) {
+  const vals = phraseOf(ans, langs);
+  if (!vals) return null;
+  if (norm(vals[str(w.lang).toLowerCase()]) === norm(w.term)) return null;
+  return phrasePatch(w, vals, nowISO);
 }
 
 const stamp = (w) => String(w.updatedAt || w.createdAt || '');

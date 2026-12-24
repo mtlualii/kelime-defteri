@@ -43,6 +43,15 @@ function answerFor0(prompt) {
     const arr = JSON.parse(prompt.match(/Saved words \(JSON\): (\[.*\])/)[1]);
     return arr.map((w) => Object.assign({ id: w.id, example: Object.fromEntries(w.need.map((l) => [l, l + ' sentence.'])) }, Object.fromEntries(w.need.map((l) => [l, l + ':' + (w.meaning || w.word)]))));
   }
+  if (/Collocate cards \(JSON\): /.test(prompt)) {
+    // v40 one-time check: bulunmak only means "make" inside "itirafta bulunmak"; stark keeps its meaning alone
+    const arr = JSON.parse(prompt.match(/Collocate cards \(JSON\): (\[.*\])/)[1]);
+    return arr.map((w) => w.word === 'bulunmak' ? { id: w.id, alone: false, phrase: { de: 'ein Geständnis ablegen', en: 'make a confession', tr: 'itirafta bulunmak' } } : { id: w.id, alone: true, phrase: null });
+  }
+  if (/strongest collocate/.test(prompt) && /known this word for a while: itiraf /.test(prompt)) {
+    // Ali's case: the collocate only has this meaning inside the phrase, so the card is the whole phrase
+    return { lang: 'tr', langName: 'Turkish', source: '', de: 'ablegen', en: 'make', tr: 'bulunmak', plural: null, pos: 'verb', sense: 'bir eylemi gerçekleştirmek', note: null, why: 'itirafta bulunmak', alone: false, phrase: { de: 'ein Geständnis ablegen', en: 'make a confession', tr: 'itirafta bulunmak' }, example: { de: 'Er hat ein Geständnis abgelegt.', en: 'He made a confession.', tr: 'Polise itirafta bulundu.' } };
+  }
   if (/strongest collocate/.test(prompt) && /known this word for a while: die Wahl /.test(prompt)) {
     // pair test: the first answer leaves "Wahl" out of the German sentence, the retry puts it in
     const again = /Your last answer missed the learner's word/.test(prompt);
