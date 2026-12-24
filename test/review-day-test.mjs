@@ -1,4 +1,5 @@
-// Review card shows which review this is next to the word: "First review", "Day N review", or restarted after a miss.
+// Review card shows which review this is next to the word, by count (v38, Ali): 1st review "Day 1", 2nd "Day 3", then 7, 15, 30…;
+// "Day 1 review · restarted" after a miss. Dates and gaps (also old off-ladder ones like 9) don't change the label.
 import assert from 'node:assert/strict';
 import { chromium } from './pw.mjs';
 const b = await chromium.launch(); const errs = [];
@@ -15,12 +16,14 @@ await p.addInitScript((words) => {
   W('rd2', 'Zeitpunkt', 'point in time', 'an', { due: '2020-01-02', interval: 0, reps: 0, lapses: 0, status: 'new' }),
   W('rd3', 'Ausrede', 'excuse', 'bahane', { due: '2020-01-03', interval: 0, reps: 0, lapses: 2, status: 'learning', lastReview: '2026-11-20', lastResult: 'miss' }),
   W('rd4', 'Umfang', 'scope', 'kapsam', { due: '2020-01-04', interval: 30, reps: 5, lapses: 0, status: 'known', lastReview: '2026-11-01', lastResult: 'ok' }),
+  // v38: an old 9-day gap from before the fixed ladder: the 2nd review is "Day 3", never "Day 9"
+  W('rd5', 'Vorwand', 'pretext', 'bahane', { due: '2020-01-05', interval: 9, reps: 1, lapses: 0, status: 'review', lastReview: '2026-11-10', lastResult: 'ok' }),
 ]);
 await p.goto('http://127.0.0.1:8787/#tekrar', { waitUntil: 'networkidle' });
 await p.click('#startBtn');
-const want = { Gewissen: /^Day 7 review$/, Zeitpunkt: /^First review$/, Ausrede: /^Day 1 review · restarted$/, Umfang: /^Day 30 review$/ };
+const want = { Gewissen: /^Day 15 review$/, Zeitpunkt: /^Day 1 review$/, Ausrede: /^Day 1 review · restarted$/, Umfang: /^Day 60 review$/, Vorwand: /^Day 3 review$/ };
 const seen = {};
-for (let i = 0; i < 4; i++) {
+for (let i = 0; i < 5; i++) {
   await p.waitForSelector('#revealBtn');
   const term = await p.textContent('.rcard .big');
   const tag = await p.textContent('.rcard .front .daytag');

@@ -16,6 +16,9 @@ await api('POST', '/api/sync', { words: [
   w('c', 'leave', 'en', 'to go away from'),                       // English word: English hint stays
   w('d', 'aufgeben', 'de', 'nicht weitermachen', { senseNative: true }),   // already in its own language: not touched
   w('e', 'Tisch', 'de', '', { pos: 'noun' }),                     // no hint: nothing to do
+  // v38: hints taken from the example sentence are checked again, also ones already in the right language
+  w('f', 'slightly', 'en', 'move a little', { pos: 'adverb', senseNative: true }),          // one meaning: hint removed
+  w('g', 'zurücklassen', 'de', 'den Koffer im Zug', { senseNative: true }),                  // rewritten to the general meaning
 ], days: {}, deleted: {} });
 
 fs.mkdirSync('test/out', { recursive: true });
@@ -32,6 +35,10 @@ assert.equal(hints['yüz'], 'insanın yüzü', 'Turkish word gets a Turkish hint
 assert.equal(hints.leave, 'to go away from');
 assert.equal(hints.aufgeben, 'nicht weitermachen', 'a hint already in its own language stays');
 assert.equal(hints.Tisch, null);
+await page.waitForFunction(() => [...document.querySelectorAll('.list .word .sense')].some((e) => e.textContent === 'an einem Ort lassen'), null, { timeout: 10000 });
+const hints2 = await page.$$eval('.list .word', (els) => Object.fromEntries(els.map((e) => [e.querySelector('.term').firstChild.textContent.trim(), e.querySelector('.sense')?.textContent || null])));
+assert.equal(hints2.slightly, null, 'a one-meaning word loses a hint borrowed from the example');
+assert.equal(hints2['zurücklassen'], 'an einem Ort lassen', 'general meaning, not the example');
 await page.screenshot({ path: 'test/out/sense-list.png' });
 
 // it reaches the server and is done only once
@@ -52,6 +59,7 @@ await page.fill('#term', 'Gelassenheit'); await page.click('#translateBtn');
 await page.waitForSelector('#saveBtn', { state: 'visible' });
 const asked = (await (await fetch('http://127.0.0.1:9797/__seen')).json()).filter((x) => x.senseOwn !== undefined);
 assert.ok(asked.length && asked.every((x) => x.senseOwn === true), 'every prompt asking for a hint asks for it in the word\'s own language');
+assert.ok(asked.every((x) => x.senseGeneral === true), 'every prompt asking for a hint says: general meaning, nothing from the example');
 
 // a hint typed in Edit is kept as typed
 await page.goto(BASE + '/#liste'); await page.waitForSelector('#all .word');
