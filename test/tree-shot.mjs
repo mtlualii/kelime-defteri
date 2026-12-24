@@ -21,7 +21,8 @@ await p.click('#all .word[data-id="t2"] .term');
 const tree = await p.textContent('#all .word[data-id="t2"] .tree');
 console.log('tree:', tree);
 assert.match(tree, /Connected words.*die Entscheidung.*treffen.*schnell.*die Wahl/);
-await (await p.$('#all .word[data-id="t2"]')).screenshot({ path: process.argv[2] || '/tmp/tree.png' });
+// a locator, not an element handle: background backfills may re-render the list in between (CI flake 2026-12-24)
+await p.locator('#all .word[data-id="t2"]').screenshot({ path: process.argv[2] || '/tmp/tree.png' });
 await p.click('#all .word[data-id="t2"] .wlink[data-goto="t1"]');
 await p.waitForTimeout(400);
 assert.ok(await p.$eval('#all .word[data-id="t1"]', (e) => e.classList.contains('open')), 'jumped to the source word');
