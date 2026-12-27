@@ -984,15 +984,17 @@ main .wrap { padding-bottom: calc(104px + env(safe-area-inset-bottom, 0px)); }
     langFields(),
     LANGS.includes('de') ? ' "plural": "for a German noun its plural with article, e.g. die Tische; otherwise null",' : ' "plural": null,',
     ' "pos": "noun" | "verb" | "adjective" | "adverb" | "preposition" | "conjunction" | "pronoun" | "interjection" | "phrase" | "other": the part of speech of the meaning you chose. If the word can be several (e.g. practice is a noun and a verb), pick the most common everyday one and make every translation and the example that same part of speech, e.g. a verb gives verbs in all languages.",',
-    ' "sense": "only when the word has more than one common meaning (e.g. leave = to go away / to let something stay behind): which meaning you chose, ' + SENSE_RULE + '; otherwise null",',
+    ' "sense": "only when the word has more than one common meaning (e.g. leave = to go away / to let something stay behind) OR is a narrow word with close near-synonyms (e.g. schlendern, stroll, whisper): which meaning you chose, ' + SENSE_RULE + '; otherwise null",',
     ' "note": "one short note in English (at most 12 words) about usage, register or a common confusion; or null",',
     exampleField(),
   ].join('\n'); }
   // The meaning hint sits next to the word on the review card, so it must not give the answer away:
   // it is written in the word's own language, like a monolingual dictionary, never as a translation.
-  const SENSE_RULE = 'written in the word\'s OWN language (the source language, never English or another target language unless the word itself is in it), 2 to 6 words, like a short gloss in a monolingual dictionary that tells the meanings apart. It must not contain the word itself or any of its translations, so it does not give the answer away. It states the word\'s own general meaning on its own, the way a dictionary would, and never borrows words or a situation from the example sentence or from another word it is used with (e.g. for German zurücklassen write an einem Ort lassen, not a phrase about the example). E.g. English leave: to go away from; German verlassen: weggehen von; Turkish yüz: insanın yüzü; for a language with another script (Arabic, Persian, Russian...) write it in that language in Latin letters, e.g. Arabic ʿayn: ʿuḍw al-baṣar';
+  const SENSE_RULE = 'written in the word\'s OWN language (the source language, never English or another target language unless the word itself is in it), 2 to 6 words, like a short gloss in a monolingual dictionary that tells the meanings apart. It must not contain the word itself or any of its translations, so it does not give the answer away. It states the word\'s own general meaning on its own, the way a dictionary would, and never borrows words or a situation from the example sentence or from another word it is used with (e.g. for German zurücklassen write an einem Ort lassen, not a phrase about the example). When the word is a narrower word among close near-synonyms, one that says HOW, why or in what mood something is done (e.g. German schlendern next to gehen and spazieren, English stroll next to walk), the hint never gives the plain general word alone: it adds the manner or purpose that sets the word apart, e.g. German schlendern: gemächlich gehen (zum Vergnügen); English stroll: walk slowly, for pleasure. The hint leads to exactly the meaning of the saved translations, never to a near-synonym next to it: someone reading only the hint should think of those translations and not of a neighbouring word (e.g. Turkish düşünmek meaning nachdenken / to think: bir konu üzerine kafa yormak, not zihinde tartmak, which points to abwägen / to consider). E.g. English leave: to go away from; German verlassen: weggehen von; Turkish yüz: insanın yüzü; for a language with another script (Arabic, Persian, Russian...) write it in that language in Latin letters, e.g. Arabic ʿayn: ʿuḍw al-baṣar';
+  // Ali, 2026-12-27: a narrow word (schlendern, stroll) keeps its nuance in the translations and example sentences.
+  const NUANCE_RULE = 'When the word is narrower than its near-synonyms (e.g. schlendern = walk slowly for pleasure), every example sentence shows exactly that nuance (a relaxed stroll, not hurrying somewhere), and each translation is a word with the same nuance where the language has one (stroll, gezinmek), not only the plain general word (walk, yürümek).';
   const INTRO = 'You are a precise multilingual dictionary for a language learner. Write notes and explanations in English.';
-  const RULES_ = () => 'Target languages: ' + LANGS.join(', ') + '. Rules: every target language field must always be filled, whatever the source language (also the source language itself, in dictionary form). If the input has several meanings, use the most common everyday one. Every example sentence must contain the word itself in that language (its translation there, an inflected form is fine) in the chosen meaning, e.g. a Turkish sentence for tütmek must use tütmek/tüten, not only duman. Use natural, modern wording.';
+  const RULES_ = () => 'Target languages: ' + LANGS.join(', ') + '. Rules: every target language field must always be filled, whatever the source language (also the source language itself, in dictionary form). If the input has several meanings, use the most common everyday one. Every example sentence must contain the word itself in that language (its translation there, an inflected form is fine) in the chosen meaning, e.g. a Turkish sentence for tütmek must use tütmek/tüten, not only duman. Use natural, modern wording. ' + NUANCE_RULE;
 
   function sourceLine(lang, pinned) {
     if (pinned) return 'The input is the ' + pinned.langName + ' word/phrase "' + pinned.form + '". Interpret it only that way.';
@@ -1735,7 +1737,7 @@ main .wrap { padding-bottom: calc(104px + env(safe-area-inset-bottom, 0px)); }
     const get = (k) => { const el = card.querySelector('[data-k="' + k + '"]'); return el ? el.value.trim() : ''; };
     const patch = { note: get('note'), example: Object.assign({}, w.example || {}) };
     if (card.querySelector('[data-k="pl"]')) patch.plural = get('pl');
-    if (card.querySelector('[data-k="pos"]')) { patch.pos = get('pos') || 'other'; patch.sense = get('sense'); patch.senseNative = true; patch.senseV = SENSE_V; patch.posChecked = true; }
+    if (card.querySelector('[data-k="pos"]')) { patch.pos = get('pos') || 'other'; patch.sense = get('sense'); patch.senseNative = true; patch.senseV = SENSE_V; patch.posChecked = true; if (patch.sense !== (w.sense || '')) patch.senseTyped = true; }
     LANGS.forEach((l) => { patch[l] = get(l); patch.example[l] = get('ex-' + l); });
     if (isTarget(w.lang)) patch.term = patch[w.lang] || w.term;
     else { patch.source = get('src') || w.term; patch.term = patch.source; }
@@ -2127,8 +2129,8 @@ main .wrap { padding-bottom: calc(104px + env(safe-area-inset-bottom, 0px)); }
   function posPrompt(batch) {
     return [INTRO, 'Saved words (JSON): ' + JSON.stringify(batch.map((w) => ({ id: w.id, word: w.term, lang: w.lang,
         translations: Object.fromEntries(LANGS.filter((l) => w[l]).map((l) => [l, w[l]])), examples: Object.fromEntries(LANGS.filter((l) => (w.example || {})[l]).map((l) => [l, w.example[l]])) }))),
-      'For every word, judging by its translations and example: its part of speech, and, only when the word has more than one common meaning (e.g. leave = to go away / to let something stay behind), which meaning these translations mean, ' + SENSE_RULE + '. The word\'s language is its "lang".',
-      'Also check the examples: each sentence must contain the word in its own language (that language\'s translation, an inflected form is fine) in that meaning. If any sentence does not (e.g. a Turkish sentence for tütmek that only mentions duman) or examples are missing, write a new natural sentence for every language in ' + JSON.stringify(LANGS) + ', translations of each other, each containing the word; otherwise null.',
+      'For every word, judging by its translations and example: its part of speech, and, only when the word has more than one common meaning (e.g. leave = to go away / to let something stay behind) or is a narrow word with close near-synonyms (e.g. schlendern, stroll), which meaning these translations mean, ' + SENSE_RULE + '. The word\'s language is its "lang".',
+      'Also check the examples: each sentence must contain the word in its own language (that language\'s translation, an inflected form is fine) in that meaning. If any sentence does not (e.g. a Turkish sentence for tütmek that only mentions duman) or examples are missing, write a new natural sentence for every language in ' + JSON.stringify(LANGS) + ', translations of each other, each containing the word; otherwise null. ' + NUANCE_RULE,
       'Reply with ONLY one JSON array: [{"id": "...", "pos": "noun" | "verb" | "adjective" | "adverb" | "preposition" | "conjunction" | "pronoun" | "interjection" | "phrase" | "other", "sense": "..." or null, "newExample": {"<lang>": "sentence", ...} or null}], one object per word, same order.'].join('\n');
   }
   async function backfillPos() {
@@ -2156,17 +2158,21 @@ main .wrap { padding-bottom: calc(104px + env(safe-area-inset-bottom, 0px)); }
   // Saved hints are checked once against the current rules (SENSE_V): v23 moved them into the word's own language,
   // v38 (Ali, 2026-12-24): the word's general meaning, nothing taken from the example (slightly ≠ "move a little"),
   // and no hint at all for a word with one common meaning.
-  const SENSE_V = 2;
+  // v42 (Ali, 2026-12-27): a narrow word among near-synonyms (schlendern ≠ gehen) gets a hint with its manner
+  // ("gemächlich gehen (zum Vergnügen)"), also when it had none, and its examples must show that nuance.
+  // A hint Ali typed himself in Edit (senseTyped) is never touched.
+  const SENSE_V = 3;
   let senseBusy = false;
   function sensePrompt(batch) {
-    return [INTRO, 'Saved words with a meaning hint (JSON): ' + JSON.stringify(batch.map((w) => ({ id: w.id, word: w.term, lang: w.lang, pos: w.pos || null, hint: w.sense,
-        translations: Object.fromEntries(LANGS.filter((l) => w[l]).map((l) => [l, w[l]])) }))),
-      'Each hint should tell which common meaning of the word is meant (the one its translations show). Check every hint and rewrite it when needed: ' + SENSE_RULE + '. The word\'s language is its "lang". If the word has only ONE common meaning (e.g. English slightly), it needs no hint: give null. If a hint already follows these rules, return it unchanged.',
-      'Reply with ONLY one JSON array: [{"id": "...", "sense": "..." or null}], one object per word, same order.'].join('\n');
+    return [INTRO, 'Saved words with a meaning hint (JSON): ' + JSON.stringify(batch.map((w) => ({ id: w.id, word: w.term, lang: w.lang, pos: w.pos || null, hint: w.sense || null,
+        translations: Object.fromEntries(LANGS.filter((l) => w[l]).map((l) => [l, w[l]])), examples: Object.fromEntries(LANGS.filter((l) => (w.example || {})[l]).map((l) => [l, w.example[l]])) }))),
+      'Each hint should tell which common meaning of the word is meant (the one its translations show), and for a narrow word what sets it apart from its near-synonyms. Check every hint and rewrite it when needed: ' + SENSE_RULE + '. The word\'s language is its "lang". If the word has only ONE common meaning and is not a narrow word among near-synonyms (e.g. English slightly), it needs no hint: give null. If a word has no hint (null) but is such a narrow word (e.g. schlendern, stroll), write one. If a hint already follows these rules, return it unchanged.',
+      'Also check the examples of every narrow word: ' + NUANCE_RULE + ' If its sentences do not show that nuance, write new natural ones for every language in ' + JSON.stringify(LANGS) + ', translations of each other, each containing the word; otherwise null.',
+      'Reply with ONLY one JSON array: [{"id": "...", "sense": "..." or null, "newExample": {"<lang>": "sentence", ...} or null}], one object per word, same order.'].join('\n');
   }
   async function backfillSense() {
     if (senseBusy || !state.sample || state.sampleOff || !getToken()) return;
-    const todo = data.words.filter((w) => w.posChecked && w.sense && (w.senseV || 0) < SENSE_V && !data.deleted[w.id]);
+    const todo = data.words.filter((w) => w.posChecked && !w.senseTyped && (w.senseV || 0) < SENSE_V && !data.deleted[w.id]);
     if (!todo.length) return;
     senseBusy = true;
     try {
@@ -2174,8 +2180,10 @@ main .wrap { padding-bottom: calc(104px + env(safe-area-inset-bottom, 0px)); }
         const batch = todo.slice(i, i + BULK_MAX);
         const arr = await state.sample.json(sensePrompt(batch), { modelTier: 'quick', cache: false });
         for (const r of (Array.isArray(arr) ? arr : [])) {
-          const w = r && wordById(r.id); if (!w || (w.senseV || 0) >= SENSE_V || !r || !('sense' in r)) continue;
-          await state.db.doc('words/' + w.id).update({ sense: str(r.sense), senseNative: true, senseV: SENSE_V });
+          const w = r && wordById(r.id); if (!w || (w.senseV || 0) >= SENSE_V || w.senseTyped || !r || !('sense' in r)) continue;
+          const patch = { sense: str(r.sense), senseNative: true, senseV: SENSE_V };
+          if (r.newExample && typeof r.newExample === 'object' && LANGS.every((l) => str(r.newExample[l]))) patch.example = Object.assign({}, w.example || {}, Object.fromEntries(LANGS.map((l) => [l, str(r.newExample[l])])));
+          await state.db.doc('words/' + w.id).update(patch);
         }
       }
     } catch (err) {}
@@ -2507,7 +2515,7 @@ main .wrap { padding-bottom: calc(104px + env(safe-area-inset-bottom, 0px)); }
   // Updates: look for a new version on start and every time the app comes back to the foreground
   // (an installed iPhone app resumes instead of reloading). A new version applies itself right away
   // unless you're typing or in the middle of a review; then a "Reload" prompt stays until tapped.
-  const APP_VERSION = 'kd-v41';
+  const APP_VERSION = 'kd-v42';
   if ('serviceWorker' in navigator) {
     let reloading = false;
     const busy = () => { const a = document.activeElement; return rev.active || !!(a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && a.value); };
