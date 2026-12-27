@@ -25,7 +25,10 @@ export function arabicAutoWords(words) {
 }
 
 // Same rule as the app (public/index.html): the hint is in the word's own language so it does not give the answer away.
-export const SENSE_RULE = 'written in the word\'s OWN language (the language of "lang", never English or another target language unless the word itself is in it), 2 to 6 words, like a short gloss in a monolingual dictionary that tells the meanings apart. It must not contain the word itself or any of its translations, so it does not give the answer away. It states the word\'s own general meaning on its own, the way a dictionary would, and never borrows words or a situation from the example sentence or from another word it is used with (e.g. for German zurücklassen write an einem Ort lassen, not a phrase about the example). E.g. English leave: to go away from; German verlassen: weggehen von; Turkish yüz: insanın yüzü';
+export const SENSE_RULE = 'written in the word\'s OWN language (the language of "lang", never English or another target language unless the word itself is in it), 2 to 6 words, like a short gloss in a monolingual dictionary that tells the meanings apart. It must not contain the word itself or any of its translations, so it does not give the answer away. It states the word\'s own general meaning on its own, the way a dictionary would, and never borrows words or a situation from the example sentence or from another word it is used with (e.g. for German zurücklassen write an einem Ort lassen, not a phrase about the example). When the word is a narrower word among close near-synonyms, one that says HOW, why or in what mood something is done (e.g. German schlendern next to gehen and spazieren, English stroll next to walk), the hint never gives the plain general word alone: it adds the manner or purpose that sets the word apart, e.g. German schlendern: gemächlich gehen (zum Vergnügen); English stroll: walk slowly, for pleasure. The hint leads to exactly the meaning of the saved translations, never to a near-synonym next to it: someone reading only the hint should think of those translations and not of a neighbouring word (e.g. Turkish düşünmek meaning nachdenken / to think: bir konu üzerine kafa yormak, not zihinde tartmak, which points to abwägen / to consider). E.g. English leave: to go away from; German verlassen: weggehen von; Turkish yüz: insanın yüzü';
+
+// Ali, 2026-12-27: a narrow word (schlendern, stroll) keeps its nuance in the translations and example sentences.
+export const NUANCE_RULE = 'When the word is narrower than its near-synonyms (e.g. schlendern = walk slowly for pleasure), every example sentence shows exactly that nuance (a relaxed stroll, not hurrying somewhere), and each translation is a word with the same nuance where the language has one (stroll, gezinmek), not only the plain general word (walk, yürümek).';
 
 const fieldsFor = (langs) => [
   '"lang": "two-letter ISO 639-1 code of the word\'s language, e.g. en, de, ar",',
@@ -34,7 +37,7 @@ const fieldsFor = (langs) => [
   ...langs.map((l) => ' "' + l + '": "' + LANG_EN[l] + ' equivalent in dictionary form' + (l === 'de' ? '; for a noun include its article, e.g. der Tisch' : '') + '",'),
   langs.includes('de') ? ' "plural": "for a German noun its plural with article; otherwise null",' : ' "plural": null,',
   ' "pos": "noun" | "verb" | "adjective" | "adverb" | "preposition" | "conjunction" | "pronoun" | "interjection" | "phrase" | "other": the part of speech; every translation must be that same part of speech",',
-  ' "sense": "only when the word has more than one common meaning (e.g. leave = to go away / to let something stay behind): which one you mean, ' + SENSE_RULE + '; otherwise null",',
+  ' "sense": "only when the word has more than one common meaning (e.g. leave = to go away / to let something stay behind) OR is a narrow word with close near-synonyms (e.g. schlendern, stroll, whisper): which one you mean, ' + SENSE_RULE + '; otherwise null",',
   ' "note": "one short note in English (at most 12 words) about usage or register; or null",',
   ' "why": "in English, at most 12 words: how this word relates to the learner\'s words",',
   ' "example": {' + langs.map((l, i) => '"' + l + '": "' + (i ? 'the same sentence in ' + LANG_EN[l].split(' (')[0] + ', using the ' + LANG_EN[l].split(' (')[0] + ' word' : 'one natural ' + LANG_EN[l].split(' (')[0] + ' sentence using the word') + '"').join(', ') + '}',
@@ -65,7 +68,7 @@ export function autoDoc(r, words, today, nowISO, langs, seed) {
   return {
     id: 'auto-' + today + '-' + Math.random().toString(36).slice(2, 8),
     term, lang, langName: str(r.langName), typed: term, source,
-    ...vals, plural: str(r.plural), pos: str(r.pos) || 'other', sense: str(r.sense), senseNative: true, senseV: 2, posChecked: true,
+    ...vals, plural: str(r.plural), pos: str(r.pos) || 'other', sense: str(r.sense), senseNative: true, senseV: 3, posChecked: true,
     note: [why && ('Word of the day' + (seed ? ' (from \u201c' + str(seed.term || seed.typed) + '\u201d)' : '') + ': ' + why), str(r.note)].filter(Boolean).join(' · '),
     example: Object.fromEntries(langs.map((l) => [l, str(ex[l])])),
     createdAt: nowISO, updatedAt: nowISO,
@@ -114,6 +117,7 @@ export function collocPrompt(words, langs, source, retry) {
       .replace(/"example": \{.*\}$/m, () => '"example": {' + langs.map((l, i) => '"' + l + '": "' + (i ? 'the same sentence in ' + langNameOf(l) + ', with both the ' + langNameOf(l) + ' collocate and ' + partnerIn(source, l) : 'one natural ' + langNameOf(l) + ' sentence that uses BOTH the collocate and ' + partnerIn(source, l) + ' together, as they are typically combined') + '"').join(', ') + '},\n' + aloneFields(langs, out)) + '}',
     '',
     'Target languages: ' + langs.join(', ') + '. Rules: every target language field must be filled. Every example sentence must contain the collocate itself in that language (its translation there, an inflected form is fine) AND the learner\'s word in that language (' + langs.map((l) => l + ': ' + (str(source[l]) || str(source.term || source.typed))).join('; ') + '), in the same sentence, so the two words are learned together. Use natural, modern wording.',
+    NUANCE_RULE,
     ...(retry && retry.length ? ['Your last answer missed the learner\'s word in the ' + retry.map(langNameOf).join(', ') + ' sentence. Put both words in every sentence this time.'] : []),
   ].join('\n');
 }
@@ -133,7 +137,7 @@ function phraseOf(r, langs) {
 function phrasePatch(w, vals, nowISO) {
   const lang = str(w.lang).toLowerCase();
   const term = vals[lang] || w.term;
-  return { term, typed: term, ...vals, plural: '', pos: 'phrase', sense: '', senseNative: true, senseV: 2, posChecked: true, family: [], familyChecked: true, familyV: 2, phrase: true, updatedAt: nowISO };
+  return { term, typed: term, ...vals, plural: '', pos: 'phrase', sense: '', senseNative: true, senseV: 3, posChecked: true, family: [], familyChecked: true, familyV: 2, phrase: true, updatedAt: nowISO };
 }
 
 const partnerIn = (w, l) => (str(w[l]) ? '\u201c' + str(w[l]) + '\u201d' : 'the ' + langNameOf(l) + ' word for \u201c' + str(w.term || w.typed) + '\u201d');

@@ -33,7 +33,16 @@ function answerFor0(prompt) {
     // v38: a hint borrowed from the example ("move a little") on a one-meaning word goes away
     const own = { verlassen: 'weggehen von', 'yüz': 'insanın yüzü', leave: 'to go away from', slightly: null, 'zurücklassen': 'an einem Ort lassen' };
     const arr = JSON.parse(prompt.match(/Saved words with a meaning hint \(JSON\): (\[.*\])/)[1]);
-    return arr.map((w) => ({ id: w.id, sense: w.word in own ? own[w.word] : w.hint }));
+    // v42: a narrow word (schlendern) gets a hint with its manner, and examples that show the nuance
+    if (/never gives the plain general word alone/.test(prompt) && /shows exactly that nuance/.test(prompt)) {
+      own.schlendern = 'gemächlich gehen (zum Vergnügen)';
+      own.stroll = 'walk slowly, for pleasure';
+    }
+    if (/never to a near-synonym next to it/.test(prompt)) {
+      own['düşünmek'] = 'bir konu üzerine kafa yormak';   // Ali: "zihinde tartmak" led him to berücksichtigen / consider
+    }
+    const nuanceEx = { schlendern: { de: 'Am Sonntag schlendern wir durch die Altstadt.', en: 'On Sunday we stroll through the old town.', tr: 'Pazar günü eski şehirde keyifle geziniyoruz.' } };
+    return arr.map((w) => ({ id: w.id, sense: w.word in own ? own[w.word] : w.hint, newExample: nuanceEx[w.word] && /spät|late/.test(JSON.stringify(w.examples)) ? nuanceEx[w.word] : null }));
   }
   if (/its part of speech, and, only when/.test(prompt)) {
     const arr = JSON.parse(prompt.match(/Saved words \(JSON\): (\[.*\])/)[1]);
@@ -106,7 +115,7 @@ http.createServer((req, res) => {
     if (key !== 'sk-ant-test') { console.log('bad key header:', JSON.stringify(req.headers)); res.statusCode = 401; res.setHeader('content-type', 'application/json'); res.end(JSON.stringify({ type: 'error', error: { type: 'authentication_error', message: 'invalid x-api-key' } })); return; }
     let j = {}; try { j = JSON.parse(body); } catch (e) { /* ignore */ }
     const prompt = (((j.messages || [])[0] || {}).content) || '';
-    seen.push({ model: j.model, betas: req.headers['anthropic-beta'], fallbacks: j.fallbacks, effort: j.output_config && j.output_config.effort, len: String(prompt).length, colloc: /strongest collocate/.test(String(prompt)), family: /Words for word families/.test(String(prompt)) ? JSON.parse(String(prompt).match(/Words for word families \(JSON\): (\[.*\])/)[1]).map((w) => w.word + '>' + w.meaningLang) : undefined, senseOwn: /"sense"/.test(String(prompt)) ? /written in the word's OWN language/.test(String(prompt)) : undefined, pairRetry: /Your last answer missed the learner's word/.test(String(prompt)), input: (String(prompt).match(/Input word or phrase: "([^"]*)"/) || [])[1], sameRetry: /gave the same word/.test(String(prompt)), senseGeneral: /"sense"|meaning hint/.test(String(prompt)) ? /never borrows words or a situation from the example/.test(String(prompt)) : undefined });
+    seen.push({ model: j.model, betas: req.headers['anthropic-beta'], fallbacks: j.fallbacks, effort: j.output_config && j.output_config.effort, len: String(prompt).length, colloc: /strongest collocate/.test(String(prompt)), family: /Words for word families/.test(String(prompt)) ? JSON.parse(String(prompt).match(/Words for word families \(JSON\): (\[.*\])/)[1]).map((w) => w.word + '>' + w.meaningLang) : undefined, senseOwn: /"sense"/.test(String(prompt)) ? /written in the word's OWN language/.test(String(prompt)) : undefined, pairRetry: /Your last answer missed the learner's word/.test(String(prompt)), input: (String(prompt).match(/Input word or phrase: "([^"]*)"/) || [])[1], sameRetry: /gave the same word/.test(String(prompt)), senseGeneral: /"sense"|meaning hint/.test(String(prompt)) ? /never borrows words or a situation from the example/.test(String(prompt)) : undefined, senseNuance: /"sense"|meaning hint/.test(String(prompt)) ? /never gives the plain general word alone/.test(String(prompt)) && /shows exactly that nuance/.test(String(prompt)) && /never to a near-synonym next to it/.test(String(prompt)) : undefined });
     const text = '```json\n' + JSON.stringify(answerFor(String(prompt))) + '\n```';   // fences on purpose: parser must cope
     res.setHeader('content-type', 'application/json');
     res.end(JSON.stringify({ id: 'msg_mock', type: 'message', role: 'assistant', model: j.model, stop_reason: 'end_turn', stop_sequence: null, content: [{ type: 'text', text }], usage: { input_tokens: 100, output_tokens: 50 } }));
