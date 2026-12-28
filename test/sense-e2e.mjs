@@ -43,9 +43,10 @@ await page.waitForFunction(() => [...document.querySelectorAll('.list .word .sen
 const hints2 = await page.$$eval('.list .word', (els) => Object.fromEntries(els.map((e) => [e.querySelector('.term').firstChild.textContent.trim(), e.querySelector('.sense')?.textContent || null])));
 assert.equal(hints2.slightly, null, 'a one-meaning word loses a hint borrowed from the example');
 assert.equal(hints2['zurücklassen'], 'an einem Ort lassen', 'general meaning, not the example');
-await page.waitForFunction(() => ['gemächlich gehen (zum Vergnügen)', 'bir konu üzerine kafa yormak'].every((t) => [...document.querySelectorAll('.list .word .sense')].some((e) => e.textContent === t)), null, { timeout: 10000 });
+// v43: shown inside the hint's own brackets, so its inner brackets become a comma; the saved hint is unchanged (checked below)
+await page.waitForFunction(() => ['gemächlich gehen, zum Vergnügen', 'bir konu üzerine kafa yormak'].every((t) => [...document.querySelectorAll('.list .word .sense')].some((e) => e.textContent === t)), null, { timeout: 10000 });
 const hints3 = await page.$$eval('.list .word', (els) => Object.fromEntries(els.map((e) => [e.querySelector('.term').firstChild.textContent.trim(), e.querySelector('.sense')?.textContent || null])));
-assert.equal(hints3.schlendern, 'gemächlich gehen (zum Vergnügen)', 'narrow word: manner and purpose, not just "gehen"');
+assert.equal(hints3.schlendern, 'gemächlich gehen, zum Vergnügen', 'narrow word: manner and purpose, not just "gehen"');
 assert.equal(hints3.stroll, 'mein Hinweis', 'a hint Ali typed himself stays');
 assert.equal(hints3['düşünmek'], 'bir konu üzerine kafa yormak', 'the hint leads to nachdenken, not to a neighbour like berücksichtigen');
 await page.screenshot({ path: 'test/out/sense-list.png' });
@@ -60,6 +61,7 @@ assert.equal(by.a.example.de, 'Bsp verlassen.', 'rewriting the hint leaves the e
 assert.equal(by.h.example.de, 'Am Sonntag schlendern wir durch die Altstadt.', 'an example that loses the nuance (hurrying to work) is rewritten');
 assert.equal(by.h.example.tr, 'Pazar günü eski şehirde keyifle geziniyoruz.');
 assert.equal(by.h.senseV, 3);
+assert.equal(by.h.sense, 'gemächlich gehen (zum Vergnügen)', 'the saved hint keeps its own brackets');
 assert.equal(by.i.sense, 'mein Hinweis');
 const before = (await (await fetch('http://127.0.0.1:9797/__seen')).json()).length;
 await page.reload({ waitUntil: 'networkidle' }); await page.waitForTimeout(1500);
