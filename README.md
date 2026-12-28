@@ -2,7 +2,7 @@
 
 Telefona kurulabilen (PWA) kelime defteri: bilmediğin kelimeyi hangi dilde olursa olsun yaz,
 seçtiğin dillerde (en çok konuşulan 10 dil + Almanca, Türkçe; varsayılan İngilizce · Almanca · Türkçe) karşılığı ve örnek cümlesiyle kaydedilir; aralıklı tekrarla
-(1-3-7-14-30-60-120 gün) sorulur; her gün seçtiğin saatte (varsayılan 08:35) telefona bildirim gelir.
+(1-3-7-15-30-60-120-365 gün) sorulur; her gün seçtiğin saatte (varsayılan 08:35) telefona bildirim gelir.
 
 ## Nasıl çalışır
 

@@ -42,6 +42,7 @@ const APP = [
   'tts-test',         // Read-aloud buttons everywhere + iOS speech quirks
   'same-word-e2e',    // two languages with the same word (kaldıraç → EN "Hebel"): asked once more
   'invite-e2e',       // invite codes: own notebook per guest, daily limit, revoke, Share in Settings; owner unchanged
+  'review-fixes-e2e', // full review v43: ladder text, header fits, background sync keeps open cards + Edit form, hint brackets, hyphenation, bulk >20, guest refund (in invite-e2e)
 ];
 
 const root = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');

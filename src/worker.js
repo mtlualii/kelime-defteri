@@ -251,6 +251,14 @@ export class Store extends DurableObject {
     await this.ctx.storage.put('invites', inv);
     return { ok: true, used: g.used, limit };
   }
+  /** Gives back a translation that failed on our side (Anthropic error, refusal, unreadable answer). */
+  async refundQuota(id, now = Date.now()) {
+    const inv = await this.listInvites();
+    const g = inv[id];
+    if (!g || g.day !== new Date(now).toISOString().slice(0, 10) || !(g.used > 0)) return;
+    g.used--;
+    await this.ctx.storage.put('invites', inv);
+  }
   async quota(id, now = Date.now()) {
     const g = (await this.listInvites())[id];
     const day = new Date(now).toISOString().slice(0, 10);
@@ -459,6 +467,8 @@ async function translate(req, env, who) {
     const q = await store(env).useQuota(who.guest.id);
     if (!q.ok) return fail(429, 'daily_limit', 'Today\'s limit of ' + q.limit + ' translations is used up. It resets tomorrow; until then you can fill in the fields yourself.');
   }
+  // a translation that fails on our side doesn't use up one of the guest's daily translations (v43)
+  const refund = async () => { if (who && who.role === 'guest') { try { await store(env).refundQuota(who.guest.id); } catch (e) {} } };
 
   const client = new Anthropic({ apiKey: env.ANTHROPIC_API_KEY, baseURL: env.ANTHROPIC_BASE_URL || undefined, maxRetries: 1, timeout: 90_000 });
   let res;
@@ -474,16 +484,17 @@ async function translate(req, env, who) {
     });
   } catch (e) {
     console.error('anthropic error', e && e.constructor && e.constructor.name, e && e.status, e && e.message);
+    await refund();
     if (e instanceof Anthropic.RateLimitError) return fail(429, 'rate_limited', 'Too many requests.');
     if (e instanceof Anthropic.AuthenticationError || e instanceof Anthropic.PermissionDeniedError) return fail(502, 'bad_api_key', 'The Anthropic API key is invalid.');
     if (e instanceof Anthropic.APIConnectionError) return fail(502, 'upstream', 'Could not reach the Anthropic API.');
     if (e instanceof Anthropic.APIError) return fail(502, 'upstream', `Anthropic API error (${e.status || '?'}): ${e.message}`);
     throw e;
   }
-  if (res.stop_reason === 'refusal') return fail(422, 'refused', 'This input could not be translated.');
+  if (res.stop_reason === 'refusal') { await refund(); return fail(422, 'refused', 'This input could not be translated.'); }
   const text = (res.content || []).filter((b) => b.type === 'text').map((b) => b.text).join('\n');
   const result = parseJSON(text);
-  if (result === undefined) return fail(502, 'invalid_json', 'Could not read the translation.');
+  if (result === undefined) { await refund(); return fail(502, 'invalid_json', 'Could not read the translation.'); }
   return json({ result, model: res.model, usage: res.usage ? { input: res.usage.input_tokens, output: res.usage.output_tokens } : undefined });
 }
 

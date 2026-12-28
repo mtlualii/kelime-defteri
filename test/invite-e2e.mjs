@@ -69,8 +69,16 @@ r = await tr(guest); assert.equal(r.status, 429); assert.equal(r.json.error, 'da
 assert.equal((await tr(owner)).status, 200, 'owner has no limit');
 assert.equal((await tr((m, p, b) => call(second.code, m, p, b))).status, 200, 'limit is per guest');
 assert.deepEqual((await guest('GET', '/api/me')).json.quota, { used: 2, limit: 2 });
+// v43: a translation that fails on the server side gives the guest's translation back
+await owner('POST', '/api/invites/limit', { limit: 3 });
+r = await guest('POST', '/api/translate', { prompt: 'Word: "MOCK_API_ERROR"' }); assert.equal(r.status, 502);
+r = await guest('POST', '/api/translate', { prompt: 'Word: "MOCK_NOT_JSON"' }); assert.equal(r.json.error, 'invalid_json');
+assert.deepEqual((await guest('GET', '/api/me')).json.quota, { used: 2, limit: 3 }, 'failed translations are not counted');
+assert.equal((await tr(guest)).status, 200, 'the third one still works');
+assert.equal((await tr(guest)).status, 429);
+await owner('POST', '/api/invites/limit', { limit: 2 });
 let list = (await owner('GET', '/api/invites')).json;
-assert.equal(list.invites.find((i) => i.id === ayse.id).usedToday, 2);
+assert.equal(list.invites.find((i) => i.id === ayse.id).usedToday, 3);
 assert.ok(list.invites.find((i) => i.id === ayse.id).seen, 'last used day noted');
 await owner('POST', '/api/invites/limit', { limit: 40 });
 

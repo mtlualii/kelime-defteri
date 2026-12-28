@@ -510,6 +510,32 @@ main .wrap { padding-bottom: calc(104px + env(safe-area-inset-bottom, 0px)); }
 @keyframes fadeUp { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
 @keyframes cardIn { from { opacity: 0; transform: translateY(10px) scale(.985); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) { .view:not([hidden]), .rcard, .rcard .answer { animation: none; } .btn, .word, .tab { transition: none; } }
+
+/* ---------- review fixes (v43) ---------- */
+/* header: the app name stays whole on phones (it was cut to "Word Noteboo" at 390px and "Word N" at 320px) */
+.brand .bt { display: block; white-space: nowrap; }
+.brand .bt small { white-space: nowrap; }
+@media (max-width: 430px) {
+  .hdr .wrap { gap: 8px; }
+  .brand { font-size: 18px; gap: 8px; }
+  .brand .logo { width: 30px; height: 30px; }
+  .hright { gap: 6px; }
+  .count { font-size: 12px; }
+  .count .streak { font-size: 11px; padding: 1px 6px; }
+  .gear { width: 36px; height: 36px; }
+}
+@media (max-width: 350px) { .count #count, .count .streak .sl { display: none; } .brand { font-size: 17px; } }
+/* long words (die Unabhängigkeitserklärung) break at syllables with a hyphen, not at a random letter */
+.term[lang], .big[lang], .hy[lang] { -webkit-hyphens: auto; hyphens: auto; }
+/* "press 1 · 2" only makes sense with a keyboard */
+@media (hover: none) and (pointer: coarse) { .keyhint { display: none; } }
+/* evening review row: the switch and the time sit together under the text instead of overlapping */
+.prefs .srow.eve { flex-wrap: wrap; }
+.prefs .srow.eve > .grow { flex: 1 1 100%; }
+.prefs .srow.eve .evectl { display: flex; align-items: center; gap: 12px; margin-left: auto; }
+/* edit form: word type + meaning hint, the hint gets its own full-width line */
+.word .edit .posrow { display: grid; grid-template-columns: auto 1fr; gap: 8px; align-items: center; }
+.word .edit .posrow input { grid-column: 1 / -1; }
 </style>
 </head>
 <body>
@@ -654,10 +680,10 @@ main .wrap { padding-bottom: calc(104px + env(safe-area-inset-bottom, 0px)); }
             <div class="grow"><b>Reminder time</b></div>
             <input type="time" id="remindAt" value="08:35" step="300" aria-label="Reminder time">
           </div>
-          <div class="srow">
+          <div class="srow eve">
             <div class="grow"><b>Evening review</b><p class="hint" id="eveHint">Before bed, a short look at today's words: the ones you added, missed or haven't reviewed yet.</p></div>
-            <label class="row" style="gap:6px;align-items:center"><input type="checkbox" id="eveOn" checked> On</label>
-            <input type="time" id="eveningAt" value="21:30" step="300" aria-label="Evening review time">
+            <div class="evectl"><label class="row" style="gap:6px;align-items:center;white-space:nowrap"><input type="checkbox" id="eveOn" checked> On</label>
+            <input type="time" id="eveningAt" value="21:30" step="300" aria-label="Evening review time"></div>
           </div>
           <div class="notice" id="iosNotice" hidden><span>For notifications on iPhone: in Safari tap Share → Add to Home Screen, open the app from the home screen, enter your password and tap "Turn on notifications".</span></div>
           <div class="stack" style="gap:8px">
@@ -759,7 +785,11 @@ main .wrap { padding-bottom: calc(104px + env(safe-area-inset-bottom, 0px)); }
   const artOf = (t) => { const m = /^\s*(der|die|das)\s+\S/i.exec(String(t || '')); return m ? m[1].toLowerCase() : ''; };
   const artCls = (t) => { const a = artOf(t); return a ? ' art-' + a : ''; };
   const wordArt = (w) => w && w.lang === 'de' ? artCls(w.de || w.term) : '';
-  const posTag = (w) => (posOf(w) ? '<span class="postag">' + esc(posOf(w)) + '</span>' : '') + (w && w.sense ? '<span class="sense">' + esc(w.sense) + '</span>' : '');
+  // the meaning hint is shown in brackets, so its own brackets become a comma: (gemächlich gehen, zum Vergnügen)
+  const senseText = (t) => String(t || '').trim().replace(/^\((.*)\)$/, '$1').replace(/\s*\(([^()]*)\)/g, ', $1').replace(/^[\s,]+|[\s,]+$/g, '');
+  const posTag = (w) => (posOf(w) ? '<span class="postag">' + esc(posOf(w)) + '</span>' : '') + (w && w.sense ? '<span class="sense">' + esc(senseText(w.sense)) + '</span>' : '');
+  // lang="de" on a word lets the browser hyphenate long words at a syllable (die Unabhängigkeits-erklärung)
+  const langAttr = (l) => /^[a-z]{2}$/.test(String(l || '')) ? ' lang="' + l + '"' : '';
   const TTS_LANG = { en: 'en-US', de: 'de-DE', tr: 'tr-TR', ar: 'ar-SA', fa: 'fa-IR', fr: 'fr-FR', es: 'es-ES', it: 'it-IT', ru: 'ru-RU', nl: 'nl-NL', pt: 'pt-BR', zh: 'zh-CN', hi: 'hi-IN', bn: 'bn-IN', id: 'id-ID' };
   // Review gaps (Ali's fixed ladder, v30): each "Knew it" moves the word one step up; it also buckets the list stages
   const LADDER = [1, 3, 7, 15, 30, 60, 120, 365];
@@ -936,7 +966,7 @@ main .wrap { padding-bottom: calc(104px + env(safe-area-inset-bottom, 0px)); }
   }
   function renderStreak() {
     const n = streakDays(); const el = $('#streak');
-    el.textContent = n ? n + '-day streak' : ''; el.hidden = !n;
+    el.innerHTML = n ? '<span>' + n + '<span class="sl">-day streak</span></span>' : ''; el.title = n ? n + '-day streak' : ''; el.hidden = !n;
   }
 
   // ---------- routing ----------
@@ -1077,7 +1107,8 @@ main .wrap { padding-bottom: calc(104px + env(safe-area-inset-bottom, 0px)); }
       const terms = Array.from(new Set($('#terms').value.split(/[\n,;]+/).map((t) => t.trim()).filter(Boolean)));
       if (!terms.length) { $('#terms').focus(); return; }
       if (terms.length === 1) { translate(terms[0], null); return; }
-      translateBulk(terms.slice(0, BULK_MAX));
+      if (terms.length > BULK_MAX) toast('Up to ' + BULK_MAX + ' at a time: the other ' + (terms.length - BULK_MAX) + ' stay in the box for the next round.');
+      translateBulk(terms.slice(0, BULK_MAX), terms.slice(BULK_MAX));
       return;
     }
     const term = $('#term').value.trim();
@@ -1232,7 +1263,7 @@ main .wrap { padding-bottom: calc(104px + env(safe-area-inset-bottom, 0px)); }
   });
 
   // ---------- bulk add ----------
-  async function translateBulk(terms) {
+  async function translateBulk(terms, rest) {
     if (state.busy) return;
     showErr('');
     let entries;
@@ -1257,6 +1288,7 @@ main .wrap { padding-bottom: calc(104px + env(safe-area-inset-bottom, 0px)); }
       setBusy(false);
     }
     state.bulk = entries.map((e, i) => ({ entry: e, typed: terms[i], on: !!e }));
+    state.bulkRest = rest || [];
     renderBulk();
   }
 
@@ -1308,7 +1340,7 @@ main .wrap { padding-bottom: calc(104px + env(safe-area-inset-bottom, 0px)); }
     }
     if (saved) { bumpDay({ added: saved }); backfillFamily(); }
     toast(saved + (saved === 1 ? ' word saved' : ' words saved') + (failed ? ', ' + failed + ' couldn\'t be saved' : ''));
-    state.bulk = null; $('#bulk').hidden = true; $('#terms').value = ''; btn.disabled = false;
+    state.bulk = null; $('#bulk').hidden = true; $('#terms').value = (state.bulkRest || []).join('\n'); state.bulkRest = []; btn.disabled = false;
   });
 
   // ---------- review (Tekrar) ----------
@@ -1508,7 +1540,7 @@ main .wrap { padding-bottom: calc(104px + env(safe-area-inset-bottom, 0px)); }
         main = '<div class="card empty"><h2>Add a few words first</h2><p>Words you add in the Add tab show up here as cards.</p></div>';
       } else if (due.length) {
         main = '<div class="card stack"><div><h2 class="title">' + due.length + (due.length === 1 ? ' word' : ' words') + ' today</h2>' +
-          '<p class="hint">A word you miss comes back in the same round. Words you know come back less and less often: after 1, 3, 7, 14, 30 days.</p></div>' + todayLine +
+          '<p class="hint">A word you miss comes back tomorrow. Words you know come back less and less often: after ' + LADDER.join(', ') + ' days.</p></div>' + todayLine +
           '<button class="btn primary block" type="button" id="startBtn">Start' + (rev.limit && due.length > rev.limit ? ' (' + rev.limit + ' words)' : '') + '</button>' + eveBtnHTML() + settings + '</div>';
       } else {
         main = '<div class="card stack"><div><h2 class="title">All done for today</h2>' +
@@ -1551,7 +1583,7 @@ main .wrap { padding-bottom: calc(104px + env(safe-area-inset-bottom, 0px)); }
     let html = (rev.evening ? '<p class="hint" style="text-align:center">🌙 Evening review · words not due today keep their schedule</p>' : '') + '<div class="rtop"><span>' + (rev.done + 1) + ' / ' + rev.total + (rev.missed ? ' · ' + rev.missed + ' missed' : '') + '</span><button class="btn small ghost" type="button" id="quitBtn">End</button></div>' +
       '<div class="bar"><i style="width:' + progress + '%"></i></div>' +
       '<div class="card rcard">' +
-        '<div class="front"><span class="' + chipCls(f.lang) + '">' + esc(chipTxt(f.lang)) + '</span><div class="line"><p class="big' + (f.lang === 'de' ? (f.lang === w.lang ? wordArt(w) : artCls(f.text)) : '') + '">' + esc(f.text) + '</p>' + spkHTML(f.text, f.lang) + '</div>' + '<div class="posline">' + reviewDayTag(w) + posTag(w) + '</div>' +
+        '<div class="front"><span class="' + chipCls(f.lang) + '">' + esc(chipTxt(f.lang)) + '</span><div class="line"><p class="big' + (f.lang === 'de' ? (f.lang === w.lang ? wordArt(w) : artCls(f.text)) : '') + '"' + langAttr(f.lang) + '>' + esc(f.text) + '</p>' + spkHTML(f.text, f.lang) + '</div>' + '<div class="posline">' + reviewDayTag(w) + posTag(w) + '</div>' +
           (rev.revealed || (quiz !== 'type' && quiz !== 'choice') ? '' : '<span class="sub">' + (quiz === 'type' ? 'Type the word' : 'Pick the right meaning') + '</span>') + '</div>';   // typing the meanings: the language boxes say it, no extra line (Ali, v40)
 
     if (!rev.revealed) {
@@ -1577,8 +1609,8 @@ main .wrap { padding-bottom: calc(104px + env(safe-area-inset-bottom, 0px)); }
       const marks = r && r.kind === 'write' ? Object.fromEntries(r.rows.map((x) => [x.lang, x])) : null;
       const rows = backOf(w).map((row) => {
         const m = marks && marks[row.lang];
-        if (!m) return '<div class="arow"><span class="' + chipCls(row.lang) + '">' + esc(chipTxt(row.lang)) + '</span><span class="' + (row.lang === 'de' ? (row.lang === w.lang ? wordArt(w) : artCls(row.text)).trim() : '') + '">' + esc(row.text) + '</span>' + spkHTML(row.text, row.lang) + '</div>';
-        return '<div class="arow ' + (m.ok ? 'ok' : 'no') + '"><span class="' + chipCls(row.lang) + '">' + esc(chipTxt(row.lang)) + '</span><span class="' + (row.lang === 'de' ? (row.lang === w.lang ? wordArt(w) : artCls(row.text)).trim() : '') + '">' + esc(row.text) +
+        if (!m) return '<div class="arow"><span class="' + chipCls(row.lang) + '">' + esc(chipTxt(row.lang)) + '</span><span class="hy ' + (row.lang === 'de' ? (row.lang === w.lang ? wordArt(w) : artCls(row.text)).trim() : '') + '"' + langAttr(row.lang) + '>' + esc(row.text) + '</span>' + spkHTML(row.text, row.lang) + '</div>';
+        return '<div class="arow ' + (m.ok ? 'ok' : 'no') + '"><span class="' + chipCls(row.lang) + '">' + esc(chipTxt(row.lang)) + '</span><span class="hy ' + (row.lang === 'de' ? (row.lang === w.lang ? wordArt(w) : artCls(row.text)).trim() : '') + '"' + langAttr(row.lang) + '>' + esc(row.text) +
           '<span class="you">' + (m.ok ? '✓ ' : '✗ ') + (m.typed ? 'you typed: ' + esc(m.typed) : 'left empty') + (m.note ? ' · ' + esc(m.note) : '') + '</span></span>' + spkHTML(row.text, row.lang) + '</div>';
       }).join('');
       const exs = LANGS.filter((l) => w.example && w.example[l]).map((l) => '<div class="exline" data-lg="' + l + '"><span class="chip ' + l + '">' + l.toUpperCase() + '</span><span>' + esc(w.example[l]) + '</span>' + spkHTML(w.example[l], l) + '</div>').join('');
@@ -1588,7 +1620,7 @@ main .wrap { padding-bottom: calc(104px + env(safe-area-inset-bottom, 0px)); }
         '<div class="grade">' +
           '<button class="' + cls('miss', 'btn bad') + '" type="button" id="missBtn">Didn\'t know<small>tomorrow</small></button>' +
           '<button class="' + cls('ok', 'btn primary') + '" type="button" id="okBtn">Knew it<small>in ' + nextInterval(w) + (nextInterval(w) === 1 ? ' day' : ' days') + '</small></button>' +
-        '</div>' + (sug ? '<p class="hint" style="text-align:center">You can also press 1 · 2</p>' : '');
+        '</div>' + (sug ? '<p class="hint keyhint" style="text-align:center">You can also press 1 · 2</p>' : '');
     }
     html += '</div>';
     el.innerHTML = html;
@@ -1699,7 +1731,7 @@ main .wrap { padding-bottom: calc(104px + env(safe-area-inset-bottom, 0px)); }
     if (w.reps || w.lapses) meta.push('Known ' + (w.reps || 0) + (w.reps === 1 ? ' time' : ' times') + (w.lapses ? ', missed ' + w.lapses + (w.lapses === 1 ? ' time' : ' times') : ''));
     if (w.createdAt) meta.push((w.link === 'colloc' ? 'Added as a word that goes with it: ' : w.auto ? 'Added as word of the day: ' : 'Added: ') + fmtDate(w.createdAt));
     return '<article class="word" data-lang="' + (isTarget(w.lang) ? w.lang : 'xx') + '" data-id="' + esc(w.id) + '" tabindex="0">' +
-      '<div class="top"><span class="' + chipCls(w.lang) + '">' + esc(chipTxt(w.lang)) + '</span><span class="term' + wordArt(w) + '">' + esc(w.term) + posTag(w) + (w.link === 'colloc' ? ' <span class="autob" title="Goes with a word you know">🔗</span>' : w.auto ? ' <span class="autob" title="Word of the day">✨</span>' : '') + '</span>' + spkHTML(w.term, w.lang) + dueLabel(w) + '</div>' +
+      '<div class="top"><span class="' + chipCls(w.lang) + '">' + esc(chipTxt(w.lang)) + '</span><span class="term' + wordArt(w) + '"><span class="hy"' + langAttr(w.lang) + '>' + esc(w.term) + '</span>' + posTag(w) + (w.link === 'colloc' ? ' <span class="autob" title="Goes with a word you know">🔗</span>' : w.auto ? ' <span class="autob" title="Word of the day">✨</span>' : '') + '</span>' + spkHTML(w.term, w.lang) + dueLabel(w) + '</div>' +
       (others ? '<div class="others">' + others + '</div>' : '') +
       '<div class="more">' +
         (exs ? '<div class="stack" style="gap:6px">' + exs + '</div>' : '') +
@@ -1726,7 +1758,7 @@ main .wrap { padding-bottom: calc(104px + env(safe-area-inset-bottom, 0px)); }
       rows.map(([k, cls, c, v, ph]) => '<div class="trow"' + (k === 'pl' ? ' data-lg="de"' : isTarget(k) ? ' data-lg="' + k + '"' : '') + '><span class="' + cls + '"' + (k === 'pl' ? ' style="opacity:.55"' : '') + '>' + esc(c) + '</span><textarea class="fit one" rows="1" data-k="' + k + '" placeholder="' + esc(ph) + '">' + esc(v || '') + '</textarea></div>').join('') +
       '<div class="row" style="justify-content:space-between;margin:4px 0 -4px"><label class="lbl" style="margin:0">Example sentence</label>' + (state.sample && !state.sampleOff ? '<button class="linkish egen" type="button">Generate example</button>' : '') + '</div>' +
       LANGS.map((l) => '<div class="ex" data-lg="' + l + '"><span class="chip ' + l + '">' + l.toUpperCase() + '</span><textarea class="fit" data-k="ex-' + l + '" rows="2">' + esc(w.example && w.example[l] || '') + '</textarea></div>').join('') +
-      '<div class="row" style="gap:8px;align-items:center"><label class="lbl" style="margin:0">Word type</label><select data-k="pos">' + Object.keys(POS_TR).map((k) => '<option value="' + k + '"' + ((w.pos || 'other') === k ? ' selected' : '') + '>' + (POS_TR[k] || 'not set') + '</option>').join('') + '</select><input type="text" data-k="sense" value="' + esc(w.sense || '') + '" placeholder="Which meaning, in the word\'s own language (optional)" style="flex:1 1 140px;min-width:0"></div>' +
+      '<div class="posrow"><label class="lbl" style="margin:0">Word type</label><select data-k="pos">' + Object.keys(POS_TR).map((k) => '<option value="' + k + '"' + ((w.pos || 'other') === k ? ' selected' : '') + '>' + (POS_TR[k] || 'not set') + '</option>').join('') + '</select><input type="text" data-k="sense" value="' + esc(w.sense || '') + '" placeholder="Meaning hint (optional)" title="A short hint in the word\'s own language"></div>' +
       '<textarea class="fit" rows="1" data-k="note" placeholder="Note (optional)">' + esc(w.note || '') + '</textarea>' +
       '<div class="btnrow"><button class="btn small ghost ecancel" type="button">Cancel</button><button class="btn small primary esave" type="button">Save</button></div>' +
     '</div>';
@@ -1745,8 +1777,9 @@ main .wrap { padding-bottom: calc(104px + env(safe-area-inset-bottom, 0px)); }
     if (refam) { patch.family = []; patch.familyChecked = false; patch.familyV = 0; }
     const btn = card.querySelector('.esave'); if (btn) btn.disabled = true;
     try {
-      if (w._local || !state.db) { Object.assign(w, patch); renderAll(); }
+      if (w._local || !state.db) Object.assign(w, patch);
       else await state.db.doc('words/' + id).update(patch);
+      closeEdit(card);
       toast('Updated: ' + patch.term);
       if (refam) backfillFamily();
     } catch (err) { toast('Couldn\'t save, try again.'); if (btn) btn.disabled = false; }
@@ -1825,6 +1858,15 @@ main .wrap { padding-bottom: calc(104px + env(safe-area-inset-bottom, 0px)); }
     iconBadge = n;
     try { (n ? navigator.setAppBadge(n) : navigator.clearAppBadge()).catch(() => {}); } catch (e) {}
   }
+  // Background work (backup sync, word families, hints) re-renders the lists. Cards you opened stay open, and a list
+  // with an Edit form open is left alone until you save or cancel, so nothing you typed is lost (v43).
+  function renderList(el, html) {
+    if (el.querySelector('.edit')) { el.dataset.stale = '1'; return; }
+    const open = Array.from(el.querySelectorAll('.word.open')).map((c) => c.dataset.id);
+    el.innerHTML = html; delete el.dataset.stale;
+    open.forEach((id) => { const c = el.querySelector('.word[data-id="' + CSS.escape(id) + '"]'); if (c) c.classList.add('open'); });
+  }
+  function closeEdit(card) { const f = card && card.querySelector('.edit'); if (f) f.remove(); renderAll(); }
   function renderAll() {
     const words = allWords();
     $('#count').textContent = words.length + (words.length === 1 ? ' word' : ' words');
@@ -1834,7 +1876,7 @@ main .wrap { padding-bottom: calc(104px + env(safe-area-inset-bottom, 0px)); }
     setIconBadge(due);
 
     const recent = words.slice(0, 5);
-    $('#recent').innerHTML = recent.length ? recent.map(wordHTML).join('') : emptyHTML('recent');
+    renderList($('#recent'), recent.length ? recent.map(wordHTML).join('') : emptyHTML('recent'));
 
     // progress summary: how far along the ladder each word is
     const fresh = words.filter((w) => !w.reps).length;
@@ -1847,7 +1889,7 @@ main .wrap { padding-bottom: calc(104px + env(safe-area-inset-bottom, 0px)); }
     const filtered = words.filter((w) => matchesFilter(w) &&
       (!q || LANGS.some((l) => norm(w[l]).includes(q)) || norm(w.term).includes(q) || norm(w.typed).includes(q) || norm(w.note).includes(q))).sort(sorter);
     $('#listCount').textContent = words.length ? (filtered.length + ' / ' + words.length + ' words') : '';
-    $('#all').innerHTML = !filtered.length ? emptyHTML('list') : state.sort === 'stage' ? groupedHTML(filtered) : filtered.map(wordHTML).join('');
+    renderList($('#all'), !filtered.length ? emptyHTML('list') : state.sort === 'stage' ? groupedHTML(filtered) : filtered.map(wordHTML).join(''));
     $('#exportRow').hidden = !words.length;
 
     // the review start screen shows live counts; an active card is left alone
@@ -1866,19 +1908,18 @@ main .wrap { padding-bottom: calc(104px + env(safe-area-inset-bottom, 0px)); }
       if (e.target.closest('.yes')) { await removeWord(card.dataset.id); return; }
       if (e.target.closest('.edit-btn')) {
         const w = wordById(card.dataset.id); if (!w) return;
-        card.querySelector('.more').innerHTML = editHTML(w); card.classList.add('open');
-        const first = card.querySelector('.edit input'); if (first) first.focus();
+        card.querySelector('.more').innerHTML = editHTML(w); card.classList.add('open');   // no autofocus: on a phone it popped the keyboard on the meaning-hint field
         return;
       }
       if (e.target.closest('.esave')) { await saveEdit(card); return; }
-      if (e.target.closest('.ecancel')) { renderAll(); return; }
+      if (e.target.closest('.ecancel')) { closeEdit(card); return; }
       if (e.target.closest('.egen')) { await genExample(card); return; }
       if (e.target.closest('.edit') || e.target.closest('button')) return;
       card.classList.toggle('open');
     });
     list.addEventListener('keydown', (e) => {
       if ((e.key === 'Enter' || e.key === ' ') && e.target.classList.contains('word')) { e.preventDefault(); e.target.classList.toggle('open'); }
-      if (e.key === 'Escape' && e.target.closest('.edit')) renderAll();
+      if (e.key === 'Escape' && e.target.closest('.edit')) closeEdit(e.target.closest('.word'));
     });
   });
 
@@ -2515,7 +2556,7 @@ main .wrap { padding-bottom: calc(104px + env(safe-area-inset-bottom, 0px)); }
   // Updates: look for a new version on start and every time the app comes back to the foreground
   // (an installed iPhone app resumes instead of reloading). A new version applies itself right away
   // unless you're typing or in the middle of a review; then a "Reload" prompt stays until tapped.
-  const APP_VERSION = 'kd-v42';
+  const APP_VERSION = 'kd-v43';
   if ('serviceWorker' in navigator) {
     let reloading = false;
     const busy = () => { const a = document.activeElement; return rev.active || !!(a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && a.value); };
