@@ -539,6 +539,9 @@ main .wrap { padding-bottom: calc(104px + env(safe-area-inset-bottom, 0px)); }
 /* edit form: word type + meaning hint, the hint gets its own full-width line */
 .word .edit .posrow { display: grid; grid-template-columns: auto 1fr; gap: 8px; align-items: center; }
 .word .edit .posrow input { grid-column: 1 / -1; }
+/* first open: the password field used to push the Connect button past the card's edge (v44) */
+#tokenForm input { width: auto; flex: 1 1 auto; min-width: 0; }
+#tokenForm .btn { flex: 0 0 auto; white-space: nowrap; }
 </style>
 </head>
 <body>
