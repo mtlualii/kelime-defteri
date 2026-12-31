@@ -260,6 +260,9 @@ input[type="checkbox"] { width: 20px; height: 20px; accent-color: var(--accent);
 .word .due { font-size: 12px; color: var(--muted); white-space: nowrap; }
 .word .due.now { color: var(--accent); font-weight: 600; }
 .word .edit { cursor: default; }
+.revedit-row { text-align: right; margin-top: 6px; }
+.word.revedit { margin: 10px 0; padding: 0; border: 0; background: none; box-shadow: none; cursor: default; overflow: visible; }
+.word.revedit::before { display: none; }
 .word .edit .ex .chip { margin-top: 9px; }
 
 .filters { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
@@ -1616,7 +1619,7 @@ main .wrap { padding-bottom: calc(104px + env(safe-area-inset-bottom, 0px)); }
       const exs = LANGS.filter((l) => w.example && w.example[l]).map((l) => '<div class="exline" data-lg="' + l + '"><span class="chip ' + l + '">' + l.toUpperCase() + '</span><span>' + esc(w.example[l]) + '</span>' + spkHTML(w.example[l], l) + '</div>').join('');
       const sug = r ? (r.sug || (r.ok ? 'ok' : 'miss')) : null;
       const cls = (g, base) => base + (sug && sug !== g ? ' dim' : '');
-      html += '<div class="answer">' + rows + (exs ? '<div class="exs">' + exs + '</div>' : '') + (w.note ? '<p class="hint">' + esc(w.note) + '</p>' : '') + familyHTML(w) + tipHTML(w) + (rev.fallbackNote && r && r.kind === 'write' ? '<p class="hint">' + esc(rev.fallbackNote) + '</p>' : '') + '</div>' +
+      html += '<div class="answer">' + rows + (exs ? '<div class="exs">' + exs + '</div>' : '') + (w.note ? '<p class="hint">' + esc(w.note) + '</p>' : '') + familyHTML(w) + tipHTML(w) + (rev.fallbackNote && r && r.kind === 'write' ? '<p class="hint">' + esc(rev.fallbackNote) + '</p>' : '') + '<div class="revedit-row"><button class="linkish" type="button" id="revEditBtn">Edit this word</button></div></div>' +
         '<div class="grade">' +
           '<button class="' + cls('miss', 'btn bad') + '" type="button" id="missBtn">Didn\'t know<small>tomorrow</small></button>' +
           '<button class="' + cls('ok', 'btn primary') + '" type="button" id="okBtn">Knew it<small>in ' + nextInterval(w) + (nextInterval(w) === 1 ? ' day' : ' days') + '</small></button>' +
@@ -1628,6 +1631,7 @@ main .wrap { padding-bottom: calc(104px + env(safe-area-inset-bottom, 0px)); }
     const rb = $('#revealBtn'); if (rb) rb.addEventListener('click', () => { rev.revealed = true; renderReview(); });
     const ob = $('#okBtn'); if (ob) ob.addEventListener('click', () => grade(id, 'ok'));
     const mb2 = $('#missBtn'); if (mb2) mb2.addEventListener('click', () => grade(id, 'miss'));
+    const eb = $('#revEditBtn'); if (eb) eb.addEventListener('click', () => openRevEdit(id));
     if (!rev.revealed && quiz === 'choice') {
       el.querySelectorAll('.opt').forEach((b) => b.addEventListener('click', () => {
         const chosen = b.dataset.c; const correct = answerOf(w).text;
@@ -1650,6 +1654,21 @@ main .wrap { padding-bottom: calc(104px + env(safe-area-inset-bottom, 0px)); }
       inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); check(); } });
       setTimeout(() => inp.focus(), 50);
     }
+  }
+
+  // edit the word from the review card: the answer turns into the same form as in the list
+  function openRevEdit(id) {
+    const w = wordById(id); const ans = $('#rev .answer'); if (!w || !ans) return;
+    const box = document.createElement('div'); box.className = 'word revedit'; box.dataset.id = id;
+    box.innerHTML = editHTML(w); ans.replaceWith(box);
+    const g = $('#rev .grade'); if (g) g.hidden = true;
+    box.querySelectorAll('textarea.fit').forEach((t) => fit(t));
+    box.addEventListener('click', async (e) => {
+      if (e.target.closest('.esave')) { await saveEdit(box, () => renderReview()); return; }
+      if (e.target.closest('.ecancel')) { renderReview(); return; }
+      if (e.target.closest('.egen')) { await genExample(box); }
+    });
+    box.addEventListener('keydown', (e) => { if (e.key === 'Escape') renderReview(); });
   }
 
   // keyboard shortcuts on a desktop: space/enter reveals, 1 = didn't know, 2 = knew it
@@ -1764,7 +1783,7 @@ main .wrap { padding-bottom: calc(104px + env(safe-area-inset-bottom, 0px)); }
     '</div>';
   }
 
-  async function saveEdit(card) {
+  async function saveEdit(card, done) {
     const id = card.dataset.id; const w = wordById(id); if (!w) return;
     const get = (k) => { const el = card.querySelector('[data-k="' + k + '"]'); return el ? el.value.trim() : ''; };
     const patch = { note: get('note'), example: Object.assign({}, w.example || {}) };
@@ -1779,7 +1798,7 @@ main .wrap { padding-bottom: calc(104px + env(safe-area-inset-bottom, 0px)); }
     try {
       if (w._local || !state.db) Object.assign(w, patch);
       else await state.db.doc('words/' + id).update(patch);
-      closeEdit(card);
+      if (done) done(); else closeEdit(card);
       toast('Updated: ' + patch.term);
       if (refam) backfillFamily();
     } catch (err) { toast('Couldn\'t save, try again.'); if (btn) btn.disabled = false; }
@@ -2556,7 +2575,7 @@ main .wrap { padding-bottom: calc(104px + env(safe-area-inset-bottom, 0px)); }
   // Updates: look for a new version on start and every time the app comes back to the foreground
   // (an installed iPhone app resumes instead of reloading). A new version applies itself right away
   // unless you're typing or in the middle of a review; then a "Reload" prompt stays until tapped.
-  const APP_VERSION = 'kd-v43';
+  const APP_VERSION = 'kd-v45';
   if ('serviceWorker' in navigator) {
     let reloading = false;
     const busy = () => { const a = document.activeElement; return rev.active || !!(a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && a.value); };
