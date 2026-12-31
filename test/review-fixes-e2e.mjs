@@ -36,6 +36,16 @@ for (const w of [390, 360, 320]) {
   await p.context().close();
 }
 
+// ---- first open, no password yet: the Connect button stays inside the card (v44)
+for (const w of [390, 320]) {
+  const ctx = await browser.newContext({ viewport: { width: w, height: 800 }, hasTouch: true, isMobile: true });
+  const fp = await ctx.newPage(); fp.on('pageerror', (e) => errors.push(e.message));
+  await fp.goto(BASE + '/'); await fp.waitForSelector('#tokenCard:not([hidden])');
+  const box = await fp.evaluate(() => { const b = document.querySelector('#tokenForm .btn'), c = document.querySelector('#tokenCard'); return { sw: b.scrollWidth, cw: b.clientWidth, right: b.getBoundingClientRect().right, card: c.getBoundingClientRect().right }; });
+  assert.ok(box.sw <= box.cw + 1 && box.right <= box.card, `Connect button cut off at ${w}px: ${JSON.stringify(box)}`);
+  await ctx.close();
+}
+
 const p = await page(390);
 await p.goto(BASE + '/#ekle'); await p.waitForSelector('#recent .word[data-id="w1"]');
 // ---- meaning hint: no brackets inside brackets; lang attribute for hyphenation
