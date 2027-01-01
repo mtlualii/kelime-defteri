@@ -4,6 +4,9 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+  # Also once a month (1st, 06:00 UTC), to catch breakage even when nothing changed.
+  schedule:
+    - cron: '0 6 1 * *'
 jobs:
   test:
     runs-on: ubuntu-latest
