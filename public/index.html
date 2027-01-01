@@ -539,6 +539,8 @@ main .wrap { padding-bottom: calc(104px + env(safe-area-inset-bottom, 0px)); }
 /* edit form: word type + meaning hint, the hint gets its own full-width line */
 .word .edit .posrow { display: grid; grid-template-columns: auto 1fr; gap: 8px; align-items: center; }
 .word .edit .posrow input { grid-column: 1 / -1; }
+/* edit forms have no speaker next to the examples: the example fields use the full width like the rest (v46) */
+.word .edit .ex { grid-template-columns: 34px 1fr; }
 /* first open: the password field used to push the Connect button past the card's edge (v44) */
 #tokenForm input { width: auto; flex: 1 1 auto; min-width: 0; }
 #tokenForm .btn { flex: 0 0 auto; white-space: nowrap; }
@@ -1677,6 +1679,7 @@ main .wrap { padding-bottom: calc(104px + env(safe-area-inset-bottom, 0px)); }
   // keyboard shortcuts on a desktop: space/enter reveals, 1 = didn't know, 2 = knew it
   document.addEventListener('keydown', (e) => {
     if ($('#view-tekrar').hidden || !rev.active) return;
+    if ($('#rev .revedit')) return;   // editing the word from the card: 1 / 2 must not grade it and throw the edit away (v46)
     const tag = (e.target && e.target.tagName) || '';
     if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
     if (!rev.revealed && (e.key === ' ' || e.key === 'Enter') && $('#revealBtn')) { e.preventDefault(); $('#revealBtn').click(); }
@@ -2578,7 +2581,7 @@ main .wrap { padding-bottom: calc(104px + env(safe-area-inset-bottom, 0px)); }
   // Updates: look for a new version on start and every time the app comes back to the foreground
   // (an installed iPhone app resumes instead of reloading). A new version applies itself right away
   // unless you're typing or in the middle of a review; then a "Reload" prompt stays until tapped.
-  const APP_VERSION = 'kd-v45';
+  const APP_VERSION = 'kd-v46';
   if ('serviceWorker' in navigator) {
     let reloading = false;
     const busy = () => { const a = document.activeElement; return rev.active || !!(a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && a.value); };
