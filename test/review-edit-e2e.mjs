@@ -31,6 +31,18 @@ await p.click('#rev .revedit .ecancel');
 await p.waitForSelector('#okBtn');
 assert.notEqual((await word(id)).en, 'should not save');
 
+// v46: while the form is open, the keyboard shortcuts 1 / 2 don't grade the word (and don't throw the edit away)
+await p.click('#revEditBtn'); await p.waitForSelector('#rev .revedit textarea[data-k="en"]');
+await p.focus('#rev .revedit .ecancel');
+await p.keyboard.press('1'); await p.keyboard.press('2'); await p.waitForTimeout(300);
+assert.ok(await p.$('#rev .revedit'), 'form still open after pressing 1 and 2');
+assert.equal((await word(id)).lapses, 0, 'pressing 1 while editing did not grade the word');
+assert.equal((await word(id)).reps, 0, 'pressing 2 while editing did not grade the word');
+const exW = await p.$eval('#rev .revedit textarea[data-k="ex-en"]', (e) => e.getBoundingClientRect().width);
+const trW = await p.$eval('#rev .revedit textarea[data-k="en"]', (e) => e.getBoundingClientRect().width);
+assert.ok(Math.abs(exW - trW) <= 2, `example field as wide as the translation field (${exW} vs ${trW})`);
+await p.click('#rev .revedit .ecancel'); await p.waitForSelector('#okBtn');
+
 // Save: word updated, same card still showing, answer shows the new text
 await p.click('#revEditBtn'); await p.waitForSelector('#rev .revedit textarea[data-k="en"]');
 await p.fill('#rev .revedit textarea[data-k="en"]', 'moment');
